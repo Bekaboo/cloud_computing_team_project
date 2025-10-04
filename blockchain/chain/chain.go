@@ -195,6 +195,10 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 
 	// Validate each regular transaction
 	totalTxFee := int64(0)
+	prevTxTime, err := strconv.ParseInt(prevBlock.AllTx[len(prevBlock.AllTx)-1].Time, 10, 64)
+	if err != nil {
+		return err
+	}
 	for txIdx, tx := range block.AllTx[:max(len(block.AllTx)-1, 0)] {
 		if ComputeTransactionHash(&tx) != tx.Hash {
 			return fmt.Errorf(
@@ -207,16 +211,13 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 		if err != nil {
 			return err
 		}
-		prevTxTime, err := strconv.ParseInt(tx.Time, 10, 64)
-		if err != nil {
-			return err
-		}
 		if txTime <= prevTxTime {
 			return fmt.Errorf(
 				"non-increasing timestamp in transaction %v",
 				txIdx,
 			)
 		}
+		prevTxTime = txTime
 
 		hashInt, err := strconv.ParseInt(tx.Hash, 16, 64)
 		if err != nil {
@@ -276,7 +277,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 func ValidateChain(chain *[]Block, balances *AccountBalances, rsa *RSA) error {
 	prevBlock := Block{
 		ID:    -1,
-		AllTx: []Transaction{},
+		AllTx: []Transaction{{Time: "0"}},
 		Hash:  GenesisPrevHash,
 	}
 
