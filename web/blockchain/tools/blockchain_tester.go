@@ -117,7 +117,11 @@ func executeTest(serverURL, testDir string, tc TestCase, verbose bool) TestResul
 		result.Error = fmt.Sprintf("zlib compress error: %v", err)
 		return result
 	}
-	writer.Close()
+	err = writer.Close()
+	if err != nil {
+		result.Error = fmt.Sprintf("zlib writer close error: %v", err)
+		return result
+	}
 
 	// Step 3: Encode with Base64
 	encoded := base64.URLEncoding.EncodeToString(compressed.Bytes())
