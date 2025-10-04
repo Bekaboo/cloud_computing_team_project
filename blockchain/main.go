@@ -56,11 +56,11 @@ func parseHTTPReq(httpReq *http.Request) (blockChainReq chain.Request, err error
 	return req, nil
 }
 
-// handler handles requests to HTTP /blockchain endpoint
+// httpBlockChainReqHandler handles requests to HTTP /blockchain endpoint
 //
 // It first extract the blockchain request from the HTTP request, process the
 // request, then respond the request according to process result
-func handler(w http.ResponseWriter, r *http.Request) {
+func httpBlockChainReqHandler(w http.ResponseWriter, r *http.Request) {
 	req, err := parseHTTPReq(r)
 	if err != nil {
 		response := fmt.Sprintf("%s,%s\nINVALID: %v", teamName, teamAccountID, err)
@@ -124,7 +124,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 func main() {
 	port := flag.Int("port", 8080, "Port to listen on")
 
-	http.HandleFunc("/blockchain", handler)
+	http.HandleFunc("/blockchain", httpBlockChainReqHandler)
 
 	log.Printf("Starting blockchain service on port %v", port)
 	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%v", *port), nil))
