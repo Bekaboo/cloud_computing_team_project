@@ -126,6 +126,6 @@ func main() {
 
 	http.HandleFunc("/blockchain", httpBlockChainReqHandler)
 
-	log.Printf("Starting blockchain service on port %v", port)
+	log.Printf("Starting blockchain service on port %v", *port)
 	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%v", *port), nil))
 }
