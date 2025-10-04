@@ -39,29 +39,29 @@ type AccountBalances map[int64]int64
 
 // Transaction represents a transaction in the blockchain
 type Transaction struct {
-	Time string
-	Send int64
-	Recv int64
-	Amt  int64
-	Fee  int64
-	Hash string
-	Sig  int64
+	Time string `json:"time"`
+	Send int64  `json:"send,omitempty"`
+	Recv int64  `json:"recv"`
+	Amt  int64  `json:"amt"`
+	Fee  int64  `json:"fee,omitempty"`
+	Hash string `json:"hash,omitempty"`
+	Sig  int64  `json:"sig,omitempty"`
 }
 
 // Block represents a block in the blockchain
 type Block struct {
-	ID     int
-	AllTx  []Transaction
-	PoW    string
-	Hash   string
-	Target string
+	ID     int           `json:"id"`
+	AllTx  []Transaction `json:"all_tx"`
+	PoW    string        `json:"pow"`
+	Hash   string        `json:"hash"`
+	Target string        `json:"target"`
 }
 
 // Request represents the incoming blockchain request
 type Request struct {
-	Chain     []Block
-	NewTx     []Transaction
-	NewTarget string
+	Chain     []Block       `json:"chain"`
+	NewTx     []Transaction `json:"new_tx,omitempty"`
+	NewTarget string        `json:"new_target"`
 }
 
 // CCHash returns first 8 characters of SHA-256 hash
