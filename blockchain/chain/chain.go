@@ -17,7 +17,12 @@ import (
 )
 
 const (
-	InitialReward   = 500000000
+	InitialReward = 500000000
+	// BlockTimeNS represents the time incrementation between two
+	// consecutive blocks.
+	//
+	// In this assignment we assume each block is created exactly 10
+	// minutes after the previous block.
 	BlockTimeNS     = 600000000000
 	GenesisPrevHash = "00000000"
 )
@@ -285,7 +290,45 @@ func ValidateChain(chain *[]Block, balances *AccountBalances, rsa *RSA) error {
 	return nil
 }
 
+func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
+	lastBlock := req.Chain[len(req.Chain)-1]
+	lastTx := lastBlock.AllTx[len(lastBlock.AllTx)-1]
+
+	lastTxTime, err := strconv.ParseInt(lastTx.Time, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+
+	newBlockID := lastBlock.ID + 1
+
+	totalTxFee := int64(0)
+	for _, tx := range req.NewTx {
+		totalTxFee = totalTxFee + tx.Fee
+	}
+	rewardTx := Transaction{
+		Time: strconv.FormatInt(lastTxTime+BlockTimeNS, 10),
+		Recv: rsa.E,
+		Amt:  totalTxFee + GetMiningReward(newBlockID),
+	}
+	rewardTx.Hash = ComputeTransactionHash(&rewardTx)
+	newAllTx := append(req.NewTx, rewardTx)
+
+	newBlock := Block{
+		ID:     newBlockID,
+		AllTx:  newAllTx,
+		PoW:    FindPoW(newBlockID, lastBlock.Hash, newAllTx, req.NewTarget),
+		Target: req.NewTarget,
+	}
+	newBlock.Hash = ComputeBlockHash(&newBlock, lastBlock.Hash)
+
+	return &newBlock, nil
+}
+
 // Handle handles, i.e. validate and process a blockchain request
+//
+//   - First validates the blockchain in the request
+//   - If the blockchain is valid, act as a miner that creates a new block that
+//     contains all the new transactions and a reward transaction.
 func Handle(req *Request, rsa *RSA) (*Request, error) {
 	// Account balances
 	balances := AccountBalances{}
@@ -293,6 +336,15 @@ func Handle(req *Request, rsa *RSA) (*Request, error) {
 	if err := ValidateChain(&req.Chain, &balances, rsa); err != nil {
 		return nil, err
 	}
+
+	newBlock, err := Mine(req, &balances, rsa)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidateBlock(newBlock, &req.Chain[len(req.Chain)-1], &balances, rsa); err != nil {
+		return nil, err
+	}
+	req.Chain = append(req.Chain, *newBlock)
 
 	return req, nil
 }
