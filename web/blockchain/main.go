@@ -13,7 +13,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/CloudComputingTeamProject/NoodleHead-F25/blockchain/chain"
+	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/blockchain/chain"
 )
 
 var teamName = os.Getenv("TEAM_NAME")
