@@ -1,0 +1,304 @@
+// Package chain implements the client for the CloudCoin blockchain.
+//
+// It exposes the /blockchain endpoint for
+//
+//  1. Blockchain & transactions validation
+//  2. Mining and appending new blocks to the chain
+package chain
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"math/big"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	InitialReward   = 500000000
+	BlockTimeNS     = 600000000000
+	GenesisPrevHash = "00000000"
+)
+
+// RSA holds RSA key pair numbers
+type RSA struct {
+	N int64 // Number n in public key pair (n, e)
+	E int64 // Number e in public key pair (n, e)
+	D int64 // Number d in private key pair (n, d)
+}
+
+// AccountBalances tracks each account's balance
+type AccountBalances map[int64]int64
+
+// Transaction represents a transaction in the blockchain
+type Transaction struct {
+	Time string
+	Send int64
+	Recv int64
+	Amt  int64
+	Fee  int64
+	Hash string
+	Sig  int64
+}
+
+// Block represents a block in the blockchain
+type Block struct {
+	ID     int
+	AllTx  []Transaction
+	PoW    string
+	Hash   string
+	Target string
+}
+
+// Request represents the incoming blockchain request
+type Request struct {
+	Chain     []Block
+	NewTx     []Transaction
+	NewTarget string
+}
+
+// CCHash returns first 8 characters of SHA-256 hash
+func CCHash(data string) string {
+	hash := sha256.Sum256([]byte(data))
+	return hex.EncodeToString(hash[:])[:8]
+}
+
+// FullSHA256 returns full SHA-256 hash as hex string
+func FullSHA256(data string) string {
+	hash := sha256.Sum256([]byte(data))
+	return hex.EncodeToString(hash[:])
+}
+
+// ComputeTransactionHash computes hash for a transaction
+func ComputeTransactionHash(tx *Transaction) string {
+	var parts []string
+	parts = append(parts, tx.Time)
+
+	if tx.Send != 0 {
+		parts = append(parts, strconv.FormatInt(tx.Send, 10))
+	} else {
+		parts = append(parts, "")
+	}
+
+	parts = append(parts, strconv.FormatInt(tx.Recv, 10))
+	parts = append(parts, strconv.FormatInt(tx.Amt, 10))
+
+	if tx.Send != 0 { // Not a reward transaction
+		parts = append(parts, strconv.FormatInt(tx.Fee, 10))
+	} else {
+		parts = append(parts, "")
+	}
+
+	return CCHash(strings.Join(parts, "|"))
+}
+
+// VerifySignature verifies RSA signature
+// Decrypt signature: hash = sig^e mod n
+func VerifySignature(signature int64, hash int64, rsa *RSA) bool {
+	return new(big.Int).Exp(
+		big.NewInt(signature),
+		big.NewInt(rsa.E),
+		big.NewInt(rsa.N),
+	).Cmp(big.NewInt(hash)) == 0
+}
+
+// SignTransaction signs a transaction hash with private key
+// Sign: sig = hash^d mod n
+func SignTransaction(hash int64, rsa *RSA) int64 {
+	return new(big.Int).Exp(
+		big.NewInt(hash),
+		big.NewInt(rsa.D),
+		big.NewInt(rsa.N),
+	).Int64()
+}
+
+// ComputeBlockHash computes hash for a block
+func ComputeBlockHash(block *Block, prevHash string) string {
+	parts := []string{strconv.Itoa(block.ID), prevHash}
+
+	for _, tx := range block.AllTx {
+		parts = append(parts, tx.Hash)
+	}
+
+	baseStr := strings.Join(parts, "|")
+	fullHash := FullSHA256(baseStr)
+	return CCHash(fullHash + block.PoW)
+}
+
+// GetMiningReward calculates mining reward for a block
+func GetMiningReward(blockID int) int64 {
+	halvings := blockID / 2
+	reward := int64(InitialReward)
+	for range halvings {
+		reward /= 2
+	}
+	return reward
+}
+
+// FindPoW finds a proof of work that meets the target
+func FindPoW(blockID int, prevHash string, transactions []Transaction, target string) string {
+	parts := []string{strconv.Itoa(blockID), prevHash}
+
+	for _, tx := range transactions {
+		parts = append(parts, tx.Hash)
+	}
+
+	baseStr := strings.Join(parts, "|")
+	fullHashBase := FullSHA256(baseStr)
+
+	// Try different PoW values
+	for i := 0; ; i++ {
+		pow := strconv.Itoa(i)
+		hash := CCHash(fullHashBase + pow)
+
+		if hash < target {
+			return pow
+		}
+
+		// Try with more complex strings if simple numbers don't work
+		if i > 100000 {
+			pow = fmt.Sprintf("%d_%d", i, time.Now().UnixNano())
+			hash = CCHash(fullHashBase + pow)
+			if hash < target {
+				return pow
+			}
+		}
+	}
+}
+
+func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rsa *RSA) error {
+	if len(block.AllTx) == 0 {
+		return fmt.Errorf("block has no transaction, should at lease have one reward transaction")
+	}
+
+	if block.ID != prevBlock.ID+1 {
+		return fmt.Errorf("invalid block ID: expected %d, got %d", prevBlock.ID+1, block.ID)
+	}
+
+	if ComputeBlockHash(block, prevBlock.Hash) != block.Hash {
+		return fmt.Errorf("invalid block hash at block %d", block.ID)
+	}
+
+	// Verify PoW meets target
+	// block.Hash is computed with CCHash(SHA-256("block_id|previous_block_hash|tx1_hash|tx2_hash|tx3_hash...") + PoW)
+	// PoW is set s.t. block.Hash < block.Target (lexicographically)
+	if block.Hash >= block.Target {
+		return fmt.Errorf("block hash doesn't meet target at block %d", block.ID)
+	}
+
+	// Validate each regular transaction
+	totalTxFee := int64(0)
+	for txIdx, tx := range block.AllTx[:max(len(block.AllTx)-1, 0)] {
+		if ComputeTransactionHash(&tx) != tx.Hash {
+			return fmt.Errorf(
+				"invalid transaction hash in transaction %v:%v",
+				block.ID,
+				txIdx,
+			)
+		}
+
+		txTime, err := strconv.ParseInt(tx.Time, 10, 64)
+		if err != nil {
+			return err
+		}
+		prevTxTime, err := strconv.ParseInt(tx.Time, 10, 64)
+		if err != nil {
+			return err
+		}
+		if txTime <= prevTxTime {
+			return fmt.Errorf(
+				"non-increasing timestamp in transaction %v:%v",
+				block.ID,
+				txIdx,
+			)
+		}
+
+		hashInt, err := strconv.ParseInt(tx.Hash, 16, 64)
+		if err != nil {
+			return err
+		}
+		// In theory each RSA key pair uses different N number, but in
+		// this assignment we set the value of n as a constant number
+		if !VerifySignature(tx.Sig, hashInt, &RSA{N: rsa.N, E: tx.Send}) {
+			return fmt.Errorf(
+				"invalid signature in transaction %v:%v",
+				block.ID,
+				txIdx,
+			)
+		}
+
+		// Check balances: ensure sufficient funds
+		if tx.Amt < 0 || tx.Fee < 0 {
+			return fmt.Errorf(
+				"negative amount or fee in transaction %v:%v",
+				block.ID,
+				txIdx,
+			)
+		}
+		total := tx.Amt + tx.Fee
+		senderBal := (*balances)[tx.Send]
+		if senderBal < total {
+			return fmt.Errorf(
+				"insufficient balance in transaction %v:%v: account %v has %v, needs %v",
+				block.ID,
+				txIdx,
+				tx.Send,
+				senderBal,
+				total,
+			)
+		}
+		totalTxFee = totalTxFee + tx.Fee
+		(*balances)[tx.Send] = senderBal - total
+		(*balances)[tx.Recv] = (*balances)[tx.Recv] + tx.Amt
+	}
+
+	// Validate rewarding transaction for the miner
+	rewardTxIdx := len(block.AllTx) - 1
+	rewardTx := block.AllTx[rewardTxIdx]
+	reward := rewardTx.Amt + rewardTx.Fee
+	expectedReward := GetMiningReward(block.ID) + totalTxFee
+	if reward != expectedReward {
+		return fmt.Errorf(
+			"wrong reward in reward transaction %v:%v: expected %v, got %v",
+			block.ID,
+			rewardTxIdx,
+			expectedReward,
+			reward,
+		)
+	}
+	(*balances)[rewardTx.Recv] = (*balances)[rewardTx.Recv] + reward
+
+	return nil
+}
+
+// ValidateChain validates the entire blockchain
+func ValidateChain(chain *[]Block, balances *AccountBalances, rsa *RSA) error {
+	prevBlock := Block{
+		ID:    -1,
+		AllTx: []Transaction{},
+		Hash:  GenesisPrevHash,
+	}
+
+	for blockIdx, block := range *chain {
+		if err := ValidateBlock(&block, &prevBlock, balances, rsa); err != nil {
+			return fmt.Errorf("block %v invalid: %v", blockIdx, err)
+		}
+		prevBlock = block
+	}
+
+	return nil
+}
+
+// Handle handles, i.e. validate and process a blockchain request
+func Handle(req *Request, rsa *RSA) (*Request, error) {
+	// Account balances
+	balances := AccountBalances{}
+
+	if err := ValidateChain(&req.Chain, &balances, rsa); err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
