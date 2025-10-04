@@ -178,14 +178,14 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 	}
 
 	if ComputeBlockHash(block, prevBlock.Hash) != block.Hash {
-		return fmt.Errorf("invalid block hash at block %d", block.ID)
+		return fmt.Errorf("invalid block hash")
 	}
 
 	// Verify PoW meets target
 	// block.Hash is computed with CCHash(SHA-256("block_id|previous_block_hash|tx1_hash|tx2_hash|tx3_hash...") + PoW)
 	// PoW is set s.t. block.Hash < block.Target (lexicographically)
 	if block.Hash >= block.Target {
-		return fmt.Errorf("block hash doesn't meet target at block %d", block.ID)
+		return fmt.Errorf("block hash doesn't meet target")
 	}
 
 	// Validate each regular transaction
@@ -193,8 +193,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 	for txIdx, tx := range block.AllTx[:max(len(block.AllTx)-1, 0)] {
 		if ComputeTransactionHash(&tx) != tx.Hash {
 			return fmt.Errorf(
-				"invalid transaction hash in transaction %v:%v",
-				block.ID,
+				"invalid transaction hash in transaction %v",
 				txIdx,
 			)
 		}
@@ -209,8 +208,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 		}
 		if txTime <= prevTxTime {
 			return fmt.Errorf(
-				"non-increasing timestamp in transaction %v:%v",
-				block.ID,
+				"non-increasing timestamp in transaction %v",
 				txIdx,
 			)
 		}
@@ -223,8 +221,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 		// this assignment we set the value of n as a constant number
 		if !VerifySignature(tx.Sig, hashInt, &RSA{N: rsa.N, E: tx.Send}) {
 			return fmt.Errorf(
-				"invalid signature in transaction %v:%v",
-				block.ID,
+				"invalid signature in transaction %v",
 				txIdx,
 			)
 		}
@@ -232,8 +229,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 		// Check balances: ensure sufficient funds
 		if tx.Amt < 0 || tx.Fee < 0 {
 			return fmt.Errorf(
-				"negative amount or fee in transaction %v:%v",
-				block.ID,
+				"negative amount or fee in transaction %v",
 				txIdx,
 			)
 		}
@@ -241,8 +237,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 		senderBal := (*balances)[tx.Send]
 		if senderBal < total {
 			return fmt.Errorf(
-				"insufficient balance in transaction %v:%v: account %v has %v, needs %v",
-				block.ID,
+				"insufficient balance in transaction %v: account %v has %v, needs %v",
 				txIdx,
 				tx.Send,
 				senderBal,
@@ -261,8 +256,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 	expectedReward := GetMiningReward(block.ID) + totalTxFee
 	if reward != expectedReward {
 		return fmt.Errorf(
-			"wrong reward in reward transaction %v:%v: expected %v, got %v",
-			block.ID,
+			"wrong reward in reward transaction %v: expected %v, got %v",
 			rewardTxIdx,
 			expectedReward,
 			reward,
