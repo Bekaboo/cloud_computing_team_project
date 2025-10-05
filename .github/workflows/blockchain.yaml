@@ -83,11 +83,10 @@ jobs:
 
       - name: Run integration tests
         run: |
-          cd web/blockchain/tools
-          go run blockchain_tester.go \
-            -server http://localhost:8080 \
-            -testdir web/blockchain/testdata/cases \
-            -v
+          go run web/blockchain/tools/blockchain_tester.go \
+              -server http://localhost:8080 \
+              -testdir web/blockchain/testdata/cases \
+              -v
 
   push-to-ecr:
     name: Push to ECR
