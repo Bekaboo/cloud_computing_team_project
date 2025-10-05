@@ -80,11 +80,13 @@ You may need to read the write-up several times to get a general understanding o
 
 - We want you to learn the cloud-native development and deployment approach. Explain the differences between a monolithic application and having multiple microservices.
 
-    Note: referencing the table from Project: Containers: Docker and Kubernetes in Context & PrerequisitesApplication Size: Monolithic apps grow in size over time, while each microservice still remains minimal and can focused on specific functionality.
-    Scalability: Monolithic apps must scale the entire app at the same time, regardless of which component needs resources, leading to increased costs and decreased utilization, whereas microservices allow targeted scaling of individual bottlenecked services.
-    Modifiability: Monolithic apps require full redeployment for any modification, while microservices can be updated independently.
-    Fault tolerance: Bugs in a monolithic apps impact the entire application, but microservices isolate failures to individual services.
-    Networking costs: microservices cause higher networking costs than monolithic apps due to the communication between services. In this case, monolithic apps do not introduce networking overhead because all data is processed on the one single server.
+    Monolithic apps must scale the entire app at the same time, regardless of which component needs resources, leading to increased costs and decreased utilization, whereas microservices allow targeted scaling of individual bottlenecked services.
+
+    Monolithic apps require full redeployment for any modification, while microservices can be updated independently.
+
+    Bugs in a monolithic apps impact the entire application, but microservices isolate failures to individual services.
+
+    On the other hand, microservices do cause higher networking costs than monolithic apps due to the communication between services. In this case, monolithic apps do not introduce networking overhead because all data is processed on the one single server.
 
 - Use one or two short sentences to explain how the index in MySQL works.
 
