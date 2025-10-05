@@ -86,7 +86,7 @@ jobs:
           cd web/blockchain/tools
           go run blockchain_tester.go \
             -server http://localhost:8080 \
-            -testdir ../../testdata/cases \
+            -testdir web/blockchain/testdata/cases \
             -v
 
   push-to-ecr:
