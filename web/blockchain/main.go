@@ -49,7 +49,7 @@ func parseHTTPReq(httpReq *http.Request) (blockChainReq chain.Request, err error
 		return req, err
 	}
 
-	if err := json.Unmarshal(decompressedReq, &blockChainReq); err != nil {
+	if err := json.Unmarshal(decompressedReq, &req); err != nil {
 		return req, err
 	}
 
