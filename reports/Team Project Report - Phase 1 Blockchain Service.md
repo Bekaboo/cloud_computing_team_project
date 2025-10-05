@@ -210,462 +210,446 @@ During the implementation of the team project, you have the chance to explore di
 
 - In order to return the response, you need to store the processed data in MySQL for the Twitter Service. How do you plan to design the database schema? What are some considerations behind your schema design?
 
-**Proposed Schema Design**
+    Based on the ETL process that transforms raw tweets into three normalized tables, here's our database schema design:
 
-Based on the ETL process that transforms raw tweets into three normalized tables, here's our database schema design:
+    ```sql
+    -- Users Table
+    CREATE TABLE users (
+        user_id BIGINT PRIMARY KEY,
+        username VARCHAR(50) NOT NULL,
+        user_screen_name VARCHAR(100),
+        user_description TEXT,
+        followers_count INT DEFAULT 0,
+        friends_count INT DEFAULT 0,
+        created_at TIMESTAMP,
+        INDEX idx_username (username),
+        INDEX idx_followers (followers_count)
+    );
 
-```sql
--- Users Table
-CREATE TABLE users (
-    user_id BIGINT PRIMARY KEY,
-    username VARCHAR(50) NOT NULL,
-    user_screen_name VARCHAR(100),
-    user_description TEXT,
-    followers_count INT DEFAULT 0,
-    friends_count INT DEFAULT 0,
-    created_at TIMESTAMP,
-    INDEX idx_username (username),
-    INDEX idx_followers (followers_count)
-);
+    -- Tweets Table
+    CREATE TABLE tweets (
+        tweet_id BIGINT PRIMARY KEY,
+        user_id BIGINT NOT NULL,
+        tweet_text TEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL,
+        retweet_count INT DEFAULT 0,
+        favorite_count INT DEFAULT 0,
+        reply_to_tweet_id BIGINT,
+        reply_to_user_id BIGINT,
+        lang VARCHAR(10),
+        FOREIGN KEY (user_id) REFERENCES users(user_id),
+        INDEX idx_user_tweets (user_id, created_at),
+        INDEX idx_created_at (created_at),
+        FULLTEXT INDEX idx_tweet_text (tweet_text)
+    );
 
--- Tweets Table
-CREATE TABLE tweets (
-    tweet_id BIGINT PRIMARY KEY,
-    user_id BIGINT NOT NULL,
-    tweet_text TEXT NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    retweet_count INT DEFAULT 0,
-    favorite_count INT DEFAULT 0,
-    reply_to_tweet_id BIGINT,
-    reply_to_user_id BIGINT,
-    lang VARCHAR(10),
-    FOREIGN KEY (user_id) REFERENCES users(user_id),
-    INDEX idx_user_tweets (user_id, created_at),
-    INDEX idx_created_at (created_at),
-    FULLTEXT INDEX idx_tweet_text (tweet_text)
-);
+    -- Hashtags Table
+    CREATE TABLE hashtags (
+        hashtag_id INT AUTO_INCREMENT PRIMARY KEY,
+        hashtag_text VARCHAR(140) UNIQUE NOT NULL,
+        INDEX idx_hashtag_text (hashtag_text)
+    );
 
--- Hashtags Table
-CREATE TABLE hashtags (
-    hashtag_id INT AUTO_INCREMENT PRIMARY KEY,
-    hashtag_text VARCHAR(140) UNIQUE NOT NULL,
-    INDEX idx_hashtag_text (hashtag_text)
-);
+    -- Tweet_Hashtags Junction Table
+    CREATE TABLE tweet_hashtags (
+        tweet_id BIGINT,
+        hashtag_id INT,
+        PRIMARY KEY (tweet_id, hashtag_id),
+        FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
+        FOREIGN KEY (hashtag_id) REFERENCES hashtags(hashtag_id),
+        INDEX idx_hashtag_tweets (hashtag_id, tweet_id)
+    );
 
--- Tweet_Hashtags Junction Table
-CREATE TABLE tweet_hashtags (
-    tweet_id BIGINT,
-    hashtag_id INT,
-    PRIMARY KEY (tweet_id, hashtag_id),
-    FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
-    FOREIGN KEY (hashtag_id) REFERENCES hashtags(hashtag_id),
-    INDEX idx_hashtag_tweets (hashtag_id, tweet_id)
-);
+    -- Mentions/Contact Table
+    CREATE TABLE mentions (
+        mention_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        tweet_id BIGINT NOT NULL,
+        mentioned_user_id BIGINT NOT NULL,
+        FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
+        FOREIGN KEY (mentioned_user_id) REFERENCES users(user_id),
+        INDEX idx_tweet_mentions (tweet_id),
+        INDEX idx_user_mentioned (mentioned_user_id)
+    );
+    ```
 
--- Mentions/Contact Table
-CREATE TABLE mentions (
-    mention_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    tweet_id BIGINT NOT NULL,
-    mentioned_user_id BIGINT NOT NULL,
-    FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
-    FOREIGN KEY (mentioned_user_id) REFERENCES users(user_id),
-    INDEX idx_tweet_mentions (tweet_id),
-    INDEX idx_user_mentioned (mentioned_user_id)
-);
-```
+    Design Considerations
 
-**Key Design Considerations**
+    1. Normalization Strategy: We adopt a 3NF (Third Normal Form) design to eliminate data redundancy while maintaining query performance. This separates users, tweets, and hashtags into distinct entities with appropriate relationships.
+    2. Indexing Strategy:
+        - Primary keys on all tables for fast lookups
+        - Composite indexes on frequently joined columns (user_id + created_at)
+        - Full-text index on tweet_text for content searches
+        - Covering indexes for common query patterns
+    3. Data Type Optimization:
+        - BIGINT for IDs to accommodate Twitter's large ID space
+        - VARCHAR with appropriate lengths to conserve storage
+        - TEXT for unbounded content like descriptions and tweets
+    4. Scalability Considerations:
+        - Horizontal partitioning by user_id or date ranges
+        - Junction table for many-to-many hashtag relationships
+        - Denormalized counters (followers_count, retweet_count) to eliminate expensive aggregations
+    5. Query Performance Optimization:
+        - Strategic foreign keys to maintain referential integrity
+        - Indexed foreign keys to accelerate joins
+        - Separate junction tables instead of storing arrays in columns
 
-1. **Normalization Strategy**: We adopt a 3NF (Third Normal Form) design to eliminate data redundancy while maintaining query performance. This separates users, tweets, and hashtags into distinct entities with appropriate relationships.
-2. **Indexing Strategy**:
-    - Primary keys on all tables for fast lookups
-    - Composite indexes on frequently joined columns (user_id + created_at)
-    - Full-text index on tweet_text for content searches
-    - Covering indexes for common query patterns
-3. **Data Type Optimization**:
-    - BIGINT for IDs to accommodate Twitter's large ID space
-    - VARCHAR with appropriate lengths to conserve storage
-    - TEXT for unbounded content like descriptions and tweets
-4. **Scalability Considerations**:
-    - Horizontal partitioning by user_id or date ranges
-    - Junction table for many-to-many hashtag relationships
-    - Denormalized counters (followers_count, retweet_count) to eliminate expensive aggregations
-5. **Query Performance Optimization**:
-    - Strategic foreign keys to maintain referential integrity
-    - Indexed foreign keys to accelerate joins
-    - Separate junction tables instead of storing arrays in columns
+- Provide the preliminary architectural end-to-end design of your microservices for this project, including your Kubernetes cluster, load balancer, web-tier, database, etc. Discuss how the computational resources of your Kubernetes cluster will be distributed among different parts of your web service and across different machines. (You can provide an illustration of your architecture and of your cluster design here)
 
-Provide the preliminary architectural end-to-end design of your microservices for this project, including your Kubernetes cluster, load balancer, web-tier, database, etc. Discuss how the computational resources of your Kubernetes cluster will be distributed among different parts of your web service and across different machines. (You can provide an illustration of your architecture and of your cluster design here)
+    Our architecture follows a microservices pattern deployed on Kubernetes, with clear separation between ETL pipeline, web services, and data storage layers:
 
-**Architecture Overview**
+    ```mermaid
+    flowchart TB
+    subgraph "External Layer"
+    Client[Client Applications]
+    CDN[CloudFront CDN]
+    end
 
-Our architecture follows a microservices pattern deployed on Kubernetes, with clear separation between ETL pipeline, web services, and data storage layers:
+    subgraph "AWS Cloud"
+    subgraph "Load Balancing Layer"
+    ALB[Application Load Balancer<br/>Layer 7]
+    NLB[Network Load Balancer<br/>Layer 4 - Backup]
+    end
 
-```mermaid
-flowchart TB
-subgraph "External Layer"
-Client[Client Applications]
-CDN[CloudFront CDN]
-end
+    subgraph "Kubernetes Cluster (EKS/kops)"
+    subgraph "Ingress Controller"
+    NGINX[NGINX Ingress<br/>3 replicas]
+    end
 
-subgraph "AWS Cloud"
-subgraph "Load Balancing Layer"
-ALB[Application Load Balancer<br/>Layer 7]
-NLB[Network Load Balancer<br/>Layer 4 - Backup]
-end
+    subgraph "API Gateway Layer"
+    Gateway[API Gateway Service<br/>3 pods - 2CPU/4GB each]
+    end
 
-subgraph "Kubernetes Cluster (EKS/kops)"
-subgraph "Ingress Controller"
-NGINX[NGINX Ingress<br/>3 replicas]
-end
+    subgraph "Microservices Layer"
+    UserSvc[User Service<br/>5 pods - 1CPU/2GB each]
+    TweetSvc[Tweet Service<br/>8 pods - 2CPU/4GB each]
+    SearchSvc[Search Service<br/>4 pods - 1.5CPU/3GB each]
+    CacheSvc[Cache Service<br/>3 pods - 1CPU/8GB each]
+    end
 
-subgraph "API Gateway Layer"
-Gateway[API Gateway Service<br/>3 pods - 2CPU/4GB each]
-end
+    subgraph "Data Access Layer"
+    DBProxy[MySQL Proxy/Connection Pool<br/>3 pods - 1CPU/2GB each]
+    RedisCluster[Redis Cluster<br/>6 pods - 1CPU/4GB each]
+    end
+    end
 
-subgraph "Microservices Layer"
-UserSvc[User Service<br/>5 pods - 1CPU/2GB each]
-TweetSvc[Tweet Service<br/>8 pods - 2CPU/4GB each]
-SearchSvc[Search Service<br/>4 pods - 1.5CPU/3GB each]
-CacheSvc[Cache Service<br/>3 pods - 1CPU/8GB each]
-end
+    subgraph "Data Storage Layer"
+    MySQL1[(MySQL Primary<br/>RDS - db.r5.2xlarge)]
+    MySQL2[(MySQL Read Replicas<br/>2x db.r5.xlarge)]
+    S3[S3 Bucket<br/>Static Assets]
+    end
 
-subgraph "Data Access Layer"
-DBProxy[MySQL Proxy/Connection Pool<br/>3 pods - 1CPU/2GB each]
-RedisCluster[Redis Cluster<br/>6 pods - 1CPU/4GB each]
-end
-end
+    subgraph "ETL Pipeline (Separate)"
+    Spark[Spark on GCP<br/>Dataproc Cluster]
+    end
+    end
 
-subgraph "Data Storage Layer"
-MySQL1[(MySQL Primary<br/>RDS - db.r5.2xlarge)]
-MySQL2[(MySQL Read Replicas<br/>2x db.r5.xlarge)]
-S3[S3 Bucket<br/>Static Assets]
-end
+    Client --> CDN
+    CDN --> ALB
+    ALB --> NGINX
+    NGINX --> Gateway
+    Gateway --> UserSvc
+    Gateway --> TweetSvc
+    Gateway --> SearchSvc
 
-subgraph "ETL Pipeline (Separate)"
-Spark[Spark on GCP<br/>Dataproc Cluster]
-end
-end
+    UserSvc --> CacheSvc
+    TweetSvc --> CacheSvc
+    SearchSvc --> CacheSvc
 
-Client --> CDN
-CDN --> ALB
-ALB --> NGINX
-NGINX --> Gateway
-Gateway --> UserSvc
-Gateway --> TweetSvc
-Gateway --> SearchSvc
+    CacheSvc --> RedisCluster
+    UserSvc --> DBProxy
+    TweetSvc --> DBProxy
+    SearchSvc --> DBProxy
 
-UserSvc --> CacheSvc
-TweetSvc --> CacheSvc
-SearchSvc --> CacheSvc
+    DBProxy --> MySQL1
+    DBProxy --> MySQL2
 
-CacheSvc --> RedisCluster
-UserSvc --> DBProxy
-TweetSvc --> DBProxy
-SearchSvc --> DBProxy
+    Spark --> MySQL1
+    TweetSvc --> S3
+    ```
 
-DBProxy --> MySQL1
-DBProxy --> MySQL2
+    **Kubernetes Cluster Resource Distribution**
 
-Spark --> MySQL1
-TweetSvc --> S3
-```
+    ```yaml
+    # Cluster Configuration
+    apiVersion: v1
+    kind: ResourceQuota
+    metadata:
+    name: cluster-resources
+    spec:
+    hard:
+    requests.cpu: "60"      # Total CPU cores
+    requests.memory: "200Gi" # Total memory
+    persistentvolumeclaims: "20"
 
-**Kubernetes Cluster Resource Distribution**
+    ---
+    # Node Pool Configuration
+    nodeGroups:
+    - name: web-tier-nodes
+    instanceType:
+    minSize:
+    maxSize:
+    labels:
+    workload: web-tier
 
-```yaml
-# Cluster Configuration
-apiVersion: v1
-kind: ResourceQuota
-metadata:
-name: cluster-resources
-spec:
-hard:
-requests.cpu: "60"      # Total CPU cores
-requests.memory: "200Gi" # Total memory
-persistentvolumeclaims: "20"
+    - name: service-tier-nodes
+    instanceType:
+    minSize:
+    maxSize:
+    labels:
+    workload: services
 
----
-# Node Pool Configuration
-nodeGroups:
-- name: web-tier-nodes
-instanceType:
-minSize:
-maxSize:
-labels:
-workload: web-tier
+    - name: data-tier-nodes
+    instanceType:
+    minSize:
+    maxSize:
+    labels:
+    workload: data-cache
+    ```
 
-- name: service-tier-nodes
-instanceType:
-minSize:
-maxSize:
-labels:
-workload: services
+    **Architectural Decisions**
 
-- name: data-tier-nodes
-instanceType:
-minSize:
-maxSize:
-labels:
-workload: data-cache
-```
+    **Load Balancing Strategy**
 
-**Key Architectural Decisions**
+    - **Primary**: Application Load Balancer (ALB) for intelligent Layer 7 routing with path-based rules
+    - **Fallback**: Network Load Balancer (NLB) for high-throughput Layer 4 balancing during peak loads
+    - **Internal**: NGINX Ingress Controller for Kubernetes-native traffic management
 
-**Load Balancing Strategy**
+    **Service Mesh Architecture**
 
-- **Primary**: Application Load Balancer (ALB) for intelligent Layer 7 routing with path-based rules
-- **Fallback**: Network Load Balancer (NLB) for high-throughput Layer 4 balancing during peak loads
-- **Internal**: NGINX Ingress Controller for Kubernetes-native traffic management
+    **Caching Strategy**
 
-**Service Mesh Architecture**
+    - **L1 Cache**: In-memory cache in each service pod (Caffeine for Java, BigCache for Go)
+    - **L2 Cache**: Redis cluster with consistent hashing
+    - **Cache Invalidation**: Event-driven via Kafka/RabbitMQ
 
-**Caching Strategy**
+    **Database Connection Management**
 
-- **L1 Cache**: In-memory cache in each service pod (Caffeine for Java, BigCache for Go)
-- **L2 Cache**: Redis cluster with consistent hashing
-- **Cache Invalidation**: Event-driven via Kafka/RabbitMQ
+    - ProxySQL or PgBouncer for connection pooling
+    - Read/write splitting at the proxy level
+    - Maximum 100 connections per proxy pod
 
-**Database Connection Management**
+    **Scaling Strategy**
 
-- ProxySQL or PgBouncer for connection pooling
-- Read/write splitting at the proxy level
-- Maximum 100 connections per proxy pod
+    ```mermaid
+    graph LR
+    subgraph "Auto-Scaling Triggers"
+    CPU[CPU > 70%]
+    Memory[Memory > 80%]
+    RPS[RPS > 1000/pod]
+    Queue[Queue Depth > 100]
+    end
 
-**Scaling Strategy**
+    subgraph "Scaling Actions"
+    HPA[Horizontal Pod Autoscaler]
+    VPA[Vertical Pod Autoscaler]
+    CA[Cluster Autoscaler]
+    end
 
-```mermaid
-graph LR
-subgraph "Auto-Scaling Triggers"
-CPU[CPU > 70%]
-Memory[Memory > 80%]
-RPS[RPS > 1000/pod]
-Queue[Queue Depth > 100]
-end
+    CPU --> HPA
+    Memory --> VPA
+    RPS --> HPA
+    Queue --> HPA
+    HPA --> CA
+    ```
 
-subgraph "Scaling Actions"
-HPA[Horizontal Pod Autoscaler]
-VPA[Vertical Pod Autoscaler]
-CA[Cluster Autoscaler]
-end
+    Resource Allocation Justification
 
-CPU --> HPA
-Memory --> VPA
-RPS --> HPA
-Queue --> HPA
-HPA --> CA
-```
+    - Tweet Service (35% of resources):
+        - Highest traffic volume
+        - Complex queries with joins
+        - Full-text search operations
+    - Cache Layer (20% of resources):
+        - High memory allocation for hot data
+        - Reduces database load by 80%
+    - User Service (11% of resources):
+        - Authentication/authorization overhead
+        - Session management
+    - Search Service (13% of resources):
+        - CPU-intensive text processing
+        - Elasticsearch integration (future)
+    - Infrastructure (21% of resources):
+        - Ingress, API Gateway, monitoring
 
-Resource Allocation Justification
-
-**Tweet Service (35% of resources)**:
-
-- Highest traffic volume
-- Complex queries with joins
-- Full-text search operations
-
-**Cache Layer (20% of resources)**:
-
-- High memory allocation for hot data
-- Reduces database load by 80%
-
-**User Service (11% of resources)**:
-
-- Authentication/authorization overhead
-- Session management
-
-**Search Service (13% of resources)**:
-
-- CPU-intensive text processing
-- Elasticsearch integration (future)
-
-**Infrastructure (21% of resources)**:
-
-- Ingress, API Gateway, monitoring
 - Describe at least two methods to provision a self-managed Kubernetes cluster. Compare the methods and list their advantages and disadvantages.
 
-**Method Description**
+    | **Aspect** | **kops** | **kubeadm** | **Kubespray** |
+    | --- | --- | --- | --- |
+    | Complexity | Medium | High | Medium |
+    | Cloud Support | AWS, GCP, OpenStack | Any (cloud-agnostic) | Any (cloud-agnostic) |
+    | Automation Level | High | Low | High |
+    | Learning Curve | Moderate | Steep | Moderate |
+    | Production Ready | Yes | Requires additional setup | Yes |
+    | Upgrade Process | Automated | Manual | Semi-automated |
+    | Multi-master Support | Built-in | Manual configuration | Built-in |
+    | State Management | S3/GCS bucket | Local files | Ansible inventory |
 
+    Advantages and Disadvantages
 
+    **kops**
 
-| **Aspect** | **kops** | **kubeadm** | **Kubespray** |
-| --- | --- | --- | --- |
-| Complexity | Medium | High | Medium |
-| Cloud Support | AWS, GCP, OpenStack | Any (cloud-agnostic) | Any (cloud-agnostic) |
-| Automation Level | High | Low | High |
-| Learning Curve | Moderate | Steep | Moderate |
-| Production Ready | Yes | Requires additional setup | Yes |
-| Upgrade Process | Automated | Manual | Semi-automated |
-| Multi-master Support | Built-in | Manual configuration | Built-in |
-| State Management | S3/GCS bucket | Local files | Ansible inventory |
+    **Advantages:**
 
-Advantages and Disadvantages
+    - **Production-ready defaults**: Configures HA masters, auto-scaling, and networking out-of-the-box
+    - **Infrastructure as Code**: Stores cluster state in S3/GCS for version control
+    - **Rolling updates**: Enables seamless cluster upgrades with zero downtime
+    - **AWS integration**: Offers deep integration with AWS services (IAM, ELB, Route53)
+    - **Validation tools**: Includes built-in cluster validation and health checks
 
-**kops**
+    **Disadvantages:**
 
-**Advantages:**
+    - **Cloud limitations**: Provides best support for AWS, limited functionality for other clouds
+    - **Opinionated**: Offers less flexibility in customizing cluster architecture
+    - **State dependency**: Requires external state storage (S3 bucket)
+    - **Network complexity**: Makes VPC and subnet management potentially complex
 
-- **Production-ready defaults**: Configures HA masters, auto-scaling, and networking out-of-the-box
-- **Infrastructure as Code**: Stores cluster state in S3/GCS for version control
-- **Rolling updates**: Enables seamless cluster upgrades with zero downtime
-- **AWS integration**: Offers deep integration with AWS services (IAM, ELB, Route53)
-- **Validation tools**: Includes built-in cluster validation and health checks
+    ### **kubeadm**
 
-**Disadvantages:**
+    **Advantages:**
 
-- **Cloud limitations**: Provides best support for AWS, limited functionality for other clouds
-- **Opinionated**: Offers less flexibility in customizing cluster architecture
-- **State dependency**: Requires external state storage (S3 bucket)
-- **Network complexity**: Makes VPC and subnet management potentially complex
+    - **Official tool**: Maintained by Kubernetes SIG, adheres to best practices
+    - **Cloud-agnostic**: Functions on any infrastructure (bare metal, VMs, cloud)
+    - **Full control**: Provides complete flexibility over cluster configuration
+    - **Learning value**: Builds deep understanding of Kubernetes components
+    - **Lightweight**: Runs with minimal overhead and no external dependencies
 
-### **kubeadm**
+    **Disadvantages:**
 
-**Advantages:**
+    - **Manual everything**: Requires manual setup of HA, networking, and storage
+    - **No infrastructure provisioning**: Requires nodes to be provisioned separately
+    - **Complex HA setup**: Needs additional configuration for multi-master deployment
+    - **Upgrade challenges**: Involves manual upgrade process with potential downtime
+    - **Certificate management**: Requires manual certificate rotation
 
-- **Official tool**: Maintained by Kubernetes SIG, adheres to best practices
-- **Cloud-agnostic**: Functions on any infrastructure (bare metal, VMs, cloud)
-- **Full control**: Provides complete flexibility over cluster configuration
-- **Learning value**: Builds deep understanding of Kubernetes components
-- **Lightweight**: Runs with minimal overhead and no external dependencies
+    ### **Kubespray**
 
-**Disadvantages:**
+    **Advantages:**
 
-- **Manual everything**: Requires manual setup of HA, networking, and storage
-- **No infrastructure provisioning**: Requires nodes to be provisioned separately
-- **Complex HA setup**: Needs additional configuration for multi-master deployment
-- **Upgrade challenges**: Involves manual upgrade process with potential downtime
-- **Certificate management**: Requires manual certificate rotation
+    - **Idempotent**: Uses Ansible to ensure consistent cluster state
+    - **Highly customizable**: Offers extensive configuration options via variables
+    - **Multi-platform**: Supports various OS distributions
+    - **Offline installation**: Works in air-gapped environments
+    - **Add-ons included**: Comes with common add-ons (metrics-server, ingress)
 
-### **Kubespray**
+    **Disadvantages:**
 
-**Advantages:**
+    - **Ansible dependency**: Requires Ansible knowledge and setup
+    - **Slower deployment**: Takes longer than kops for initial setup
+    - **Complex troubleshooting**: Makes debugging Ansible playbooks challenging
+    - **Version lag**: May lag behind latest Kubernetes releases
 
-- **Idempotent**: Uses Ansible to ensure consistent cluster state
-- **Highly customizable**: Offers extensive configuration options via variables
-- **Multi-platform**: Supports various OS distributions
-- **Offline installation**: Works in air-gapped environments
-- **Add-ons included**: Comes with common add-ons (metrics-server, ingress)
+    ### **Recommendation for Our Project**
 
-**Disadvantages:**
+    ```mermaid
+    graph TD
+    A[Project Requirements] --> B{Learning}
+    A --> C{Production}
 
-- **Ansible dependency**: Requires Ansible knowledge and setup
-- **Slower deployment**: Takes longer than kops for initial setup
-- **Complex troubleshooting**: Makes debugging Ansible playbooks challenging
-- **Version lag**: May lag behind latest Kubernetes releases
+    B --> D[kubeadm]
+    D --> E[Benefits:<br/>- Deep learning<br/>- Full control<br/>- Cost-effective]
 
-### **Recommendation for Our Project**
+    C --> F[kops]
+    F --> G[Benefits:<br/>- Production-ready<br/>- Auto-scaling<br/>- Easy upgrades]
 
-```mermaid
-graph TD
-A[Project Requirements] --> B{Learning}
-A --> C{Production}
+    H[Hybrid Approach]
+    H --> I[Dev: kubeadm<br/>Staging: Kubespray<br/>Prod: kops/EKS]
+    ```
 
-B --> D[kubeadm]
-D --> E[Benefits:<br/>- Deep learning<br/>- Full control<br/>- Cost-effective]
+    For our project:
 
-C --> F[kops]
-F --> G[Benefits:<br/>- Production-ready<br/>- Auto-scaling<br/>- Easy upgrades]
+    1. Use **kubeadm** for learning and development
+        - Understand Kubernetes internals
+        - Manual configuration helps learning
+        - Cost-effective for experimentation
+    2.  Migrate to **kops** or managed service (EKS)
+        - Production-ready features
+        - Automated scaling for handling load tests
+        - Easier cluster lifecycle management
 
-H[Hybrid Approach]
-H --> I[Dev: kubeadm<br/>Staging: Kubespray<br/>Prod: kops/EKS]
-```
+- Since one pod in your Kubernetes cluster is not enough to reach the target throughput, how do you plan to scale up your web service? Explain which method you will adopt and how you reached this decision.
 
-**For our project:**
+    1. Scaling Strategy for Web Service
 
-1. Use **kubeadm** for learning and development
-    - Understand Kubernetes internals
-    - Manual configuration helps learning
-    - Cost-effective for experimentation
-2.  Migrate to **kops** or managed service (EKS)
-    - Production-ready features
-    - Automated scaling for handling load tests
-    - Easier cluster lifecycle management
+    Since one pod cannot reach target throughput, we'll implement a multi-layered scaling approach. We use Horizontal Pod Autoscaling (HPA) with Cluster Autoscaler.
 
-Since one pod in your Kubernetes cluster is not enough to reach the target throughput, how do you plan to scale up your web service? Explain which method you will adopt and how you reached this decision.
+    Decision Rationale:
 
-1. Scaling Strategy for Web Service
+    - **HPA over VPA**: Horizontal scaling preserves request handling during scaling
+    - **Custom metrics**: RPS-based scaling more accurate than CPU alone
+    - **Aggressive scale-up**: 100% increase policy for handling traffic spikes
+    - **Conservative scale-down**: Prevent flapping during variable load
 
-Since one pod cannot reach target throughput, we'll implement a multi-layered scaling approach. We use Horizontal Pod Autoscaling (HPA) with Cluster Autoscaler.
+    Implementation Layers:
 
-**Decision Rationale:**
-
-- **HPA over VPA**: Horizontal scaling preserves request handling during scaling
-- **Custom metrics**: RPS-based scaling more accurate than CPU alone
-- **Aggressive scale-up**: 100% increase policy for handling traffic spikes
-- **Conservative scale-down**: Prevent flapping during variable load
-
-**Implementation Layers:**
-
-1. **Pod level**: 8-30 replicas per service
-2. **Node level**: Cluster Autoscaler adds nodes when pods are pending
-3. **Load balancer level**: Multiple ALB targets across availability zones
+    1. **Pod level**: 8-30 replicas per service
+    2. **Node level**: Cluster Autoscaler adds nodes when pods are pending
+    3. **Load balancer level**: Multiple ALB targets across availability zones
 
 - Your team will be required to orchestrate the deployment of your microservices using Terraform, Kubernetes, and Helm. Briefly explain the functional role of these components.
 
-**Terraform** (Infrastructure as Code):
+    **Terraform** (Infrastructure as Code):
 
-- Provisions cloud resources (VPC, subnets, security groups, RDS, S3)
-- Manages Kubernetes cluster infrastructure (master/worker nodes)
-- Handles IAM roles and policies for service accounts
-- State management for infrastructure versioning
+    - Provisions cloud resources (VPC, subnets, security groups, RDS, S3)
+    - Manages Kubernetes cluster infrastructure (master/worker nodes)
+    - Handles IAM roles and policies for service accounts
+    - State management for infrastructure versioning
 
-**Kubernetes** (Container Orchestration):
+    **Kubernetes** (Container Orchestration):
 
-- Schedules and runs containerized microservices
-- Manages service discovery and internal load balancing
-- Handles rolling updates and rollbacks
-- Provides health checks and self-healing
+    - Schedules and runs containerized microservices
+    - Manages service discovery and internal load balancing
+    - Handles rolling updates and rollbacks
+    - Provides health checks and self-healing
 
-**Helm** (Kubernetes Package Manager):
+    **Helm** (Kubernetes Package Manager):
 
-- Templates Kubernetes manifests for different environments
-- Manages application dependencies (Redis, MySQL proxy)
-- Simplifies deployment with parameterized values
-- Tracks release history and enables rollbacks
+    - Templates Kubernetes manifests for different environments
+    - Manages application dependencies (Redis, MySQL proxy)
+    - Simplifies deployment with parameterized values
+    - Tracks release history and enables rollbacks
 
-Roles of Terraform, Kubernetes, and Helm
+    Roles of Terraform, Kubernetes, and Helm
 
 
-```mermaid
-graph LR
-subgraph "Infrastructure Layer"
-T[Terraform]
-T --> VPC[VPC/Networks]
-T --> EC2[EC2 Instances]
-T --> RDS[RDS MySQL]
-T --> S3[S3 Buckets]
-T --> IAM[IAM Roles]
-end
+    ```mermaid
+    graph LR
+    subgraph "Infrastructure Layer"
+    T[Terraform]
+    T --> VPC[VPC/Networks]
+    T --> EC2[EC2 Instances]
+    T --> RDS[RDS MySQL]
+    T --> S3[S3 Buckets]
+    T --> IAM[IAM Roles]
+    end
 
-subgraph "Orchestration Layer"
-K[Kubernetes]
-K --> Pods[Pod Management]
-K --> Svc[Service Discovery]
-K --> Scale[Auto-scaling]
-K --> Health[Health Checks]
-end
+    subgraph "Orchestration Layer"
+    K[Kubernetes]
+    K --> Pods[Pod Management]
+    K --> Svc[Service Discovery]
+    K --> Scale[Auto-scaling]
+    K --> Health[Health Checks]
+    end
 
-subgraph "Package Management"
-H[Helm]
-H --> Charts[Chart Templates]
-H --> Values[Environment Configs]
-H --> Deps[Dependencies]
-H --> Release[Release Management]
-end
+    subgraph "Package Management"
+    H[Helm]
+    H --> Charts[Chart Templates]
+    H --> Values[Environment Configs]
+    H --> Deps[Dependencies]
+    H --> Release[Release Management]
+    end
 
-T --> K
-H --> K
-```
+    T --> K
+    H --> K
+    ```
 
 - Reading the Phase 1 report template will provide your team with many hints on how to successfully complete this project and not waste many hours. What hints were useful to your team after reading the report template?
 
-Key insights from the template:
+    Key insights from the template:
 
-- **Performance baseline**: Start with single-pod performance testing before scaling
-- **Monitoring setup**: Implement comprehensive monitoring early (Prometheus + Grafana)
-- **Database indexing**: Proper indexing can improve performance by 10-100x
-- **Connection pooling**: Critical for handling concurrent requests efficiently
-- **Load testing strategy**: Use gradual load increase to identify breaking points
+    - Performance baseline: Start with single-pod performance testing before scaling
+    - Monitoring setup: Implement comprehensive monitoring early (Prometheus + Grafana)
+    - Database indexing: Proper indexing can improve performance by 10-100x
+    - Connection pooling: Critical for handling concurrent requests efficiently
+    - Load testing strategy: Use gradual load increase to identify breaking points
 
 ## Question 4: Time
 
