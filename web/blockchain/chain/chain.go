@@ -191,8 +191,13 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 		return fmt.Errorf("invalid block ID: expected %d, got %d", prevBlock.ID+1, block.ID)
 	}
 
-	if ComputeBlockHash(block, prevBlock.Hash) != block.Hash {
-		return fmt.Errorf("invalid block hash")
+	if expectedBlockHash := ComputeBlockHash(block, prevBlock.Hash); expectedBlockHash != block.Hash {
+		return fmt.Errorf(
+			"invalid block hash in block %v: expected %v, got %v",
+			block.ID,
+			expectedBlockHash,
+			block.Hash,
+		)
 	}
 
 	// Verify PoW meets target
@@ -209,10 +214,12 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 		return err
 	}
 	for txIdx, tx := range block.AllTx[:max(len(block.AllTx)-1, 0)] {
-		if ComputeTransactionHash(&tx) != tx.Hash {
+		if expectedTxHash := ComputeTransactionHash(&tx); expectedTxHash != tx.Hash {
 			return fmt.Errorf(
-				"invalid transaction hash in transaction %v",
+				"invalid transaction hash in transaction %v: expected %v, got %v",
 				txIdx,
+				expectedTxHash,
+				tx.Hash,
 			)
 		}
 
