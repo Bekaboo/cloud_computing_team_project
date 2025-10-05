@@ -64,6 +64,15 @@ type Request struct {
 	NewTarget string        `json:"new_target"`
 }
 
+// GetGenesisBlock returns the fake block at index -1 (before the first block)
+func GetGenesisBlock() *Block {
+	return &Block{
+		ID:    -1,
+		AllTx: []Transaction{{Time: "0"}},
+		Hash:  GenesisPrevHash,
+	}
+}
+
 // CCHash returns first 8 characters of SHA-256 hash
 func CCHash(data string) string {
 	hash := sha256.Sum256([]byte(data))
@@ -275,11 +284,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 
 // ValidateChain validates the entire blockchain
 func ValidateChain(chain *[]Block, balances *AccountBalances, rsa *RSA) error {
-	prevBlock := Block{
-		ID:    -1,
-		AllTx: []Transaction{{Time: "0"}},
-		Hash:  GenesisPrevHash,
-	}
+	prevBlock := *GetGenesisBlock()
 
 	for blockIdx, block := range *chain {
 		if err := ValidateBlock(&block, &prevBlock, balances, rsa); err != nil {
@@ -292,7 +297,12 @@ func ValidateChain(chain *[]Block, balances *AccountBalances, rsa *RSA) error {
 }
 
 func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
-	lastBlock := req.Chain[len(req.Chain)-1]
+	var lastBlock Block
+	if len(req.Chain) == 0 {
+		lastBlock = *GetGenesisBlock()
+	} else {
+		lastBlock = req.Chain[len(req.Chain)-1]
+	}
 	lastTx := lastBlock.AllTx[len(lastBlock.AllTx)-1]
 
 	lastTxTime, err := strconv.ParseInt(lastTx.Time, 10, 64)
