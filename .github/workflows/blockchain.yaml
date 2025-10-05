@@ -54,11 +54,11 @@ jobs:
           docker run -d \
             --name blockchain-test \
             -p 8080:8080 \
-            -e TEAM_NAME="test" \
-            -e TEAM_ACCOUNT_ID="test" \
-            -e RSA_N="91" \
-            -e RSA_E="5" \
-            -e RSA_D="29" \
+            -e TEAM_NAME="NoodleHead" \
+            -e TEAM_ACCOUNT_ID="549291472022" \
+            -e RSA_N="1561906343821" \
+            -e RSA_E="1097844002039" \
+            -e RSA_D="343710770439" \
             blockchain:test
 
           echo "Waiting for blockchain service to be ready..."
