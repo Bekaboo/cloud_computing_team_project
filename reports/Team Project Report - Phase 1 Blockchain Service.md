@@ -157,9 +157,11 @@ During the implementation of the team project, you have the chance to explore di
 
 - Which combinations of programming languages and web frameworks have you explored or do you plan to explore? Name two combinations. Use one or two sentences to explain the underlying implementation of each of them (e.g. Compiled language? Event-loop? Multi-Thread? Other? Note that the combinations you choose to explore can be in the same programming language).
 
-    We plan to use Java Spring (Python Flask will not be used due to its poor performance in handling computationally intensive tasks), to compare with Golang gin Framework.
-    Java + Spring Boot compiles code into JVM bytecode and supports multithreading through the JVM's thread management.
-    Go + Gin is ahead-of-time compiled into a single static binary and uses lightweight goroutines, which make handling concurrency and multithreading highly efficient.
+    We plan to compare Python Flask and Go Gin to evaluate their trade-offs in performance and development productivity.
+
+    Python + Flask runs on an interpreter with a single-threaded event loop, making it easy to develop but less efficient for CPU-intensive or highly concurrent workloads due to GIL.
+
+    Go + Gin, on the other hand, is ahead-of-time compiled into a single static binary and leverages lightweight goroutines for concurrency, allowing it to handle thousands of concurrent requests with minimal overhead.
 
 - What parameters are you going to use to compare the different web frameworks? Provide at least 3 parameters.
 
