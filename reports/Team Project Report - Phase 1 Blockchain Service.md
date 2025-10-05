@@ -183,20 +183,19 @@ During the implementation of the team project, you have the chance to explore di
 
     ```mermaid
     flowchart LR
-        subgraph "Spark ETL<br>(GCP)"
-            A[Raw Tweets<br>AWS S3] -->|Extract<br>& Filter| C[Valid Tweets]
-            C -->|User Info #40;Update#41;| D[Users]
+        subgraph ETL["Spark ETL<br>GCP"]
+            A[Raw Tweets<br>AWS S3] -->|Extract & Filter| C[Valid Tweets]
+            C -->|User Info| D[Users]
             C -->|Contact Info| E[Contact]
             C -->|Hashtag Info| F[Hashtag]
         end
 
-        subgraph MySQL Storage & API
-            D --> G[Database<br>#40;MySQL#41;]
+        subgraph DB["MySQL Storage & API"]
+            D --> G[Database<br>MySQL]
             E --> G
             F --> G
             G --> H[Web Service<br>AWS EC2]
         end
-
     ```
 
     (b) way to ensure the correctness of the ETL result: We plan to validate the ETL correctness by processing a smaller representative dataset (<=60GB) in-memory using Python on a normal PC, then comparing these results results against the Spark ETL output to verify consistency.
