@@ -320,10 +320,11 @@ func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
 	// amount provided, your team will be the sender of those transactions.
 	// You need to fill in the other required fields to make this
 	// transaction valid.
-	for txIdx, tx := range req.NewTx {
+	for txIdx := range req.NewTx {
+		tx := &req.NewTx[txIdx]
 		if tx.Time != "" && tx.Recv != 0 && tx.Amt != 0 && tx.Send == 0 && tx.Fee == 0 && tx.Hash == "" && tx.Sig == 0 {
 			tx.Send = rsa.E
-			tx.Hash = ComputeTransactionHash(&tx)
+			tx.Hash = ComputeTransactionHash(tx)
 			txHashInt, err := strconv.ParseInt(tx.Hash, 16, 64)
 			if err != nil {
 				return nil, fmt.Errorf(
