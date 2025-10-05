@@ -657,29 +657,29 @@ After getting a big picture by answering the above questions, you may start thin
 
 - What tasks do you plan to divide Phase 1 into? Show us the internal team deadlines you have decided for each task (provide a timeline as a table with tasks, who will work on which tasks by which days/weeks). Explain how you plan to divide the work and why it is split in this manner.
 
-**Rationale for Work Division**
+    **Rationale for Work Division**
 
-- **Yara** specializes in data engineering and database management, so she leads the ETL pipeline and schema setup to ensure clean and reliable data for later use.
-- **Shihua** focuses on backend and web service development, which requires strong API design skills and integration with Yara’s data outputs.
-- **William** takes responsibility for testing and cloud deployment, since he has experience with CI/CD pipelines and cloud environments.
-- The timeline is staggered so each member’s output feeds into the next stage (e.g., ETL → API → testing → deployment), ensuring smooth handoffs and continuous progress without bottlenecks.
+    - **Yara** specializes in data engineering and database management, so she leads the ETL pipeline and schema setup to ensure clean and reliable data for later use.
+    - **Shihua** focuses on backend and web service development, which requires strong API design skills and integration with Yara’s data outputs.
+    - **William** takes responsibility for testing and cloud deployment, since he has experience with CI/CD pipelines and cloud environments.
+    - The timeline is staggered so each member’s output feeds into the next stage (e.g., ETL → API → testing → deployment), ensuring smooth handoffs and continuous progress without bottlenecks.
 
-| **Task** | **Description** | **Assigned To** | **Internal Deadline** | Notes |
-| --- | --- | --- | --- | --- |
-| **1. ETL & Database Setup** | Design and build the initial data pipeline (ETL scripts for collection, cleaning, loading) and create database schema for Phase 1 datasets. | **Yara** | 10/05 |  |
-| **2. Web Service Development** | Implement the core web service that connects frontend to backend API; handle request routing, data retrieval, and basic error handling. | **Shihua** | 10/12 | early bird |
-| **3. Testing & Integration** | Write unit and integration tests to verify correct communication between web service and database layers. | **William** | 10/12 |  |
-| **4. Cloud Deployment** | Set up cloud infrastructure (e.g., AWS EC2/S3 or GCP VM/Cloud SQL), deploy the web service and database, and test end-to-end functionality. | **William
-Yara** | 10/12 |  |
-| **5. Documentation & Review** | Prepare setup guides, API docs, and a short demo for Phase 1 check-in. | **All members (collaboration)** | 10/05 |  |
+    | **Task** | **Description** | **Assigned To** | **Internal Deadline** | Notes |
+    | --- | --- | --- | --- | --- |
+    | **1. ETL & Database Setup** | Design and build the initial data pipeline (ETL scripts for collection, cleaning, loading) and create database schema for Phase 1 datasets. | **Yara** | 10/05 |  |
+    | **2. Web Service Development** | Implement the core web service that connects frontend to backend API; handle request routing, data retrieval, and basic error handling. | **Shihua** | 10/12 | early bird |
+    | **3. Testing & Integration** | Write unit and integration tests to verify correct communication between web service and database layers. | **William** | 10/12 |  |
+    | **4. Cloud Deployment** | Set up cloud infrastructure (e.g., AWS EC2/S3 or GCP VM/Cloud SQL), deploy the web service and database, and test end-to-end functionality. | **William
+    Yara** | 10/12 |  |
+    | **5. Documentation & Review** | Prepare setup guides, API docs, and a short demo for Phase 1 check-in. | **All members (collaboration)** | 10/05 |  |
+
 - ETL will be very time-consuming. It's very common that you have to rerun the ETL job because of a trivial error in your code. In light of this almost unavoidable event, what will you do to prevent, detect, and recover from such errors?
 
-For **detection**, we’ll validate the **row count** after each stage to catch missing or duplicated data, perform **schema validation** after transformations, use **checksums** to detect duplicates, and track **data quality metrics** like null counts and value ranges.
+    For detection, we’ll validate the row count after each stage to catch missing or duplicated data, perform schema validation after transformations, use checksums to detect duplicates, and track data quality metrics like null counts and value ranges.
 
+    For recovery, we’ll design the pipeline with checkpoints so we can resume from the last successful step, and make all operations idempotent, meaning rerunning them won’t create duplicates. Any failed records will go into a dead letter queue for later review, and we’ll use incremental daily batches so only a small portion needs rerunning if something fails.
 
-For **recovery**, we’ll design the pipeline with **checkpoints** so we can resume from the last successful step, and make all operations **idempotent**, meaning rerunning them won’t create duplicates. Any failed records will go into a **dead letter queue** for later review, and we’ll use **incremental daily batches** so only a small portion needs rerunning if something fails.
-
-To **save time**, we’ll run **parallel development**, allowing different team members to test different transformations simultaneously. We’ll use **sample testing**, starting from small subsets (0.001%) and gradually scaling up to full data (100%), reducing debugging time. We’ll also **cache intermediate results** to skip recomputation of frequently used transformations and rely on **ETL pipeline templates** for reusable, standardized operations.
+    To save time, we’ll run parallel development, allowing different team members to test different transformations simultaneously. We’ll use sample testing, starting from small subsets (0.001%) and gradually scaling up to full data (100%), reducing debugging time. We’ll also cache intermediate results to skip recomputation of frequently used transformations and rely on ETL pipeline templates for reusable, standardized operations.
 
 
 ## Question 5: Git and Code Review
