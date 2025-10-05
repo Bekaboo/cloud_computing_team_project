@@ -31,7 +31,7 @@ func parseHTTPReq(httpReq *http.Request) (chain.Request, error) {
 		return req, fmt.Errorf("missing cc parameter")
 	}
 
-	compressedReq, err := base64.RawURLEncoding.DecodeString(encodedReq)
+	compressedReq, err := base64.URLEncoding.DecodeString(encodedReq)
 	if err != nil {
 		return req, fmt.Errorf(
 			"error decoding HTTP request cc payload: %v",
@@ -122,7 +122,7 @@ func httpBlockChainReqHandler(w http.ResponseWriter, r *http.Request) {
 	if err := writer.Close(); err != nil {
 		panic(fmt.Sprintf("Error closing zlib writer: %v", err))
 	}
-	encoded := base64.RawURLEncoding.EncodeToString(buf.Bytes())
+	encoded := base64.URLEncoding.EncodeToString(buf.Bytes())
 
 	response := fmt.Sprintf("%s,%s\n%s", teamName, teamAccountID, encoded)
 	if _, err := w.Write([]byte(response)); err != nil {
