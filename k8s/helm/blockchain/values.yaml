@@ -26,7 +26,7 @@ blockchain:
       memory: 2048Mi
 
   teamName: "NoodleHead"
-  teamAwsAccountId: "549291472022"
+  teamAccountId: "549291472022"
 
   rsa:
     n: "1561906343821"

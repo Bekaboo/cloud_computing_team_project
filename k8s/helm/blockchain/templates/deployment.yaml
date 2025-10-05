@@ -20,8 +20,8 @@ spec:
           env:
             - name: TEAM_NAME
               value: "{{ .Values.blockchain.teamName }}"
-            - name: TEAM_AWS_ACCOUNT_ID
-              value: "{{ .Values.blockchain.teamAwsAccountId }}"
+            - name: TEAM_ACCOUNT_ID
+              value: "{{ .Values.blockchain.teamAccountId }}"
             - name: RSA_N
               value: "{{ .Values.blockchain.rsa.n }}"
             - name: RSA_E
