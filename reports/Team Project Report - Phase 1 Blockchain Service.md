@@ -842,42 +842,36 @@ The integration between the web-tier and storage-tier will play a crucial role i
 
 - What features would be crucial for achieving the target throughput? (e.g., connection pooling, prepared statements)
 
-**Connection pooling** is the most critical feature for high throughput. Without pooling, each request establishes a new database connection, adding significant latency from TCP handshakes and MySQL authentication. A properly sized pool (formula: CPU cores × 2 + disk spindles) maintains reusable connections, reducing overhead by 50-70%. Over-provisioning pools actually degrades performance due to context switching.
+    **Connection pooling** is the most critical feature for high throughput. Without pooling, each request establishes a new database connection, adding significant latency from TCP handshakes and MySQL authentication. A properly sized pool (formula: CPU cores × 2 + disk spindles) maintains reusable connections, reducing overhead by 50-70%. Over-provisioning pools actually degrades performance due to context switching.
 
+    **Prepared statements** eliminate SQL parsing overhead and cache execution plans, improving performance by 20-30% for repeated queries. This is especially valuable for our pattern-based queries like user timelines and tweet lookups. Combined with statement caching, prepared statements also provide SQL injection protection while boosting throughput.
 
-**Prepared statements** eliminate SQL parsing overhead and cache execution plans, improving performance by 20-30% for repeated queries. This is especially valuable for our pattern-based queries like user timelines and tweet lookups. Combined with statement caching, prepared statements also provide SQL injection protection while boosting throughput.
+    **Batch operations** are essential for ETL and bulk inserts. Instead of thousands of individual INSERT statements, batch processing sends multiple rows per network round trip. Features supporting this include:
 
-**Batch operations** are essential for ETL and bulk inserts. Instead of thousands of individual INSERT statements, batch processing sends multiple rows per network round trip. Features supporting this include:
+    - Multi-value inserts for transactional data
+    - LOAD DATA INFILE for bulk loading
+    - Batch statement execution for updates
 
-- Multi-value inserts for transactional data
-- LOAD DATA INFILE for bulk loading
-- Batch statement execution for updates
-
-**Additional crucial features** include asynchronous/non-blocking I/O for handling concurrent operations without thread blocking, read/write splitting for automatic query routing to replicas, and resilience mechanisms like connection retry with exponential backoff and circuit breakers for failing nodes.
+    **Additional crucial features** include asynchronous/non-blocking I/O for handling concurrent operations without thread blocking, read/write splitting for automatic query routing to replicas, and resilience mechanisms like connection retry with exponential backoff and circuit breakers for failing nodes.
 
 - Name a few libraries that you might consider.
 
-**Selection criteria for our project:**
+    We've considered the following libs:
 
-- Start with raw drivers (JDBC, go-mysql-driver) for maximum performance
-- Consider ORMs if development velocity becomes priority
-- Critical services (Tweet Service): Use lightweight, high-performance options
-- Secondary services (User Service): Can use higher-level abstractions
-
-| Language    | Library                        | Key Strengths                                         | Performance Notes                    |
-| ---         | ---                            | ---                                                   | ---                                  |
-| **Java**    | HikariCP + JDBC                | Fastest connection pool, minimal overhead             | Best raw performance                 |
-|             | Spring Data JPA                | Full ORM with caching, easy development               | 10-15% overhead vs raw JDBC          |
-|             | JOOQ                           | Type-safe SQL, prepared statement optimization        | Near-JDBC performance                |
-| **Go**      | database/sql + go-mysql-driver | Native pooling, excellent concurrency                 | Top tier performance                 |
-|             | sqlx                           | Enhanced database/sql with struct scanning            | Minimal overhead                     |
-|             | GORM                           | Full ORM with pooling and read/write split            | 20-30% overhead for convenience      |
-| **Python**  | SQLAlchemy + PyMySQL           | Sophisticated pooling (QueuePool), mature             | Good with proper configuration       |
-|             | aiomysql                       | Async/await support for high concurrency              | Best for async Python                |
-|             | mysql-connector-python         | Official Oracle driver, excellent prepared statements | Slightly slower than mysqlclient     |
-| **Node.js** | mysql2                         | Prepared statements, Promise-based, fastest           | 2-3x faster than mysql v1            |
-|             | Knex.js                        | Query builder with connection pooling                 | Good abstraction/performance balance |
-|             | TypeORM                        | Full ORM with caching and lazy loading                | Higher overhead but feature-rich     |
+    | Language    | Library                        | Strengths                                             | Performance Notes                    |
+    | ---         | ---                            | ---                                                   | ---                                  |
+    | **Java**    | HikariCP + JDBC                | Fastest connection pool, minimal overhead             | Best raw performance                 |
+    |             | Spring Data JPA                | Full ORM with caching, easy development               | 10-15% overhead vs raw JDBC          |
+    |             | JOOQ                           | Type-safe SQL, prepared statement optimization        | Near-JDBC performance                |
+    | **Go**      | database/sql + go-mysql-driver | Native pooling, excellent concurrency                 | Top tier performance                 |
+    |             | sqlx                           | Enhanced database/sql with struct scanning            | Minimal overhead                     |
+    |             | GORM                           | Full ORM with pooling and read/write split            | 20-30% overhead for convenience      |
+    | **Python**  | SQLAlchemy + PyMySQL           | Sophisticated pooling (QueuePool), mature             | Good with proper configuration       |
+    |             | aiomysql                       | Async/await support for high concurrency              | Best for async Python                |
+    |             | mysql-connector-python         | Official Oracle driver, excellent prepared statements | Slightly slower than mysqlclient     |
+    | **Node.js** | mysql2                         | Prepared statements, Promise-based, fastest           | 2-3x faster than mysql v1            |
+    |             | Knex.js                        | Query builder with connection pooling                 | Good abstraction/performance balance |
+    |             | TypeORM                        | Full ORM with caching and lazy loading                | Higher overhead but feature-rich     |
 
 ## 5% Early Bird Bonus for Blockchain Service
 
