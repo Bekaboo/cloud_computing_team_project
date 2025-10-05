@@ -217,60 +217,60 @@ Based on the ETL process that transforms raw tweets into three normalized tables
 ```sql
 -- Users Table
 CREATE TABLE users (
-user_id BIGINT PRIMARY KEY,
-username VARCHAR(50) NOT NULL,
-user_screen_name VARCHAR(100),
-user_description TEXT,
-followers_count INT DEFAULT 0,
-friends_count INT DEFAULT 0,
-created_at TIMESTAMP,
-INDEX idx_username (username),
-INDEX idx_followers (followers_count)
+    user_id BIGINT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL,
+    user_screen_name VARCHAR(100),
+    user_description TEXT,
+    followers_count INT DEFAULT 0,
+    friends_count INT DEFAULT 0,
+    created_at TIMESTAMP,
+    INDEX idx_username (username),
+    INDEX idx_followers (followers_count)
 );
 
 -- Tweets Table
 CREATE TABLE tweets (
-tweet_id BIGINT PRIMARY KEY,
-user_id BIGINT NOT NULL,
-tweet_text TEXT NOT NULL,
-created_at TIMESTAMP NOT NULL,
-retweet_count INT DEFAULT 0,
-favorite_count INT DEFAULT 0,
-reply_to_tweet_id BIGINT,
-reply_to_user_id BIGINT,
-lang VARCHAR(10),
-FOREIGN KEY (user_id) REFERENCES users(user_id),
-INDEX idx_user_tweets (user_id, created_at),
-INDEX idx_created_at (created_at),
-FULLTEXT INDEX idx_tweet_text (tweet_text)
+    tweet_id BIGINT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    tweet_text TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    retweet_count INT DEFAULT 0,
+    favorite_count INT DEFAULT 0,
+    reply_to_tweet_id BIGINT,
+    reply_to_user_id BIGINT,
+    lang VARCHAR(10),
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
+    INDEX idx_user_tweets (user_id, created_at),
+    INDEX idx_created_at (created_at),
+    FULLTEXT INDEX idx_tweet_text (tweet_text)
 );
 
 -- Hashtags Table
 CREATE TABLE hashtags (
-hashtag_id INT AUTO_INCREMENT PRIMARY KEY,
-hashtag_text VARCHAR(140) UNIQUE NOT NULL,
-INDEX idx_hashtag_text (hashtag_text)
+    hashtag_id INT AUTO_INCREMENT PRIMARY KEY,
+    hashtag_text VARCHAR(140) UNIQUE NOT NULL,
+    INDEX idx_hashtag_text (hashtag_text)
 );
 
 -- Tweet_Hashtags Junction Table
 CREATE TABLE tweet_hashtags (
-tweet_id BIGINT,
-hashtag_id INT,
-PRIMARY KEY (tweet_id, hashtag_id),
-FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
-FOREIGN KEY (hashtag_id) REFERENCES hashtags(hashtag_id),
-INDEX idx_hashtag_tweets (hashtag_id, tweet_id)
+    tweet_id BIGINT,
+    hashtag_id INT,
+    PRIMARY KEY (tweet_id, hashtag_id),
+    FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
+    FOREIGN KEY (hashtag_id) REFERENCES hashtags(hashtag_id),
+    INDEX idx_hashtag_tweets (hashtag_id, tweet_id)
 );
 
 -- Mentions/Contact Table
 CREATE TABLE mentions (
-mention_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-tweet_id BIGINT NOT NULL,
-mentioned_user_id BIGINT NOT NULL,
-FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
-FOREIGN KEY (mentioned_user_id) REFERENCES users(user_id),
-INDEX idx_tweet_mentions (tweet_id),
-INDEX idx_user_mentioned (mentioned_user_id)
+    mention_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tweet_id BIGINT NOT NULL,
+    mentioned_user_id BIGINT NOT NULL,
+    FOREIGN KEY (tweet_id) REFERENCES tweets(tweet_id),
+    FOREIGN KEY (mentioned_user_id) REFERENCES users(user_id),
+    INDEX idx_tweet_mentions (tweet_id),
+    INDEX idx_user_mentioned (mentioned_user_id)
 );
 ```
 
