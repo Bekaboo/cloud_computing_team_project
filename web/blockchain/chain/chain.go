@@ -193,8 +193,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 
 	if expectedBlockHash := ComputeBlockHash(block, prevBlock.Hash); expectedBlockHash != block.Hash {
 		return fmt.Errorf(
-			"invalid block hash in block %v: expected %v, got %v",
-			block.ID,
+			"invalid block hash: expected %v, got %v",
 			expectedBlockHash,
 			block.Hash,
 		)
@@ -211,7 +210,10 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 	totalTxFee := int64(0)
 	prevTxTime, err := strconv.ParseInt(prevBlock.AllTx[len(prevBlock.AllTx)-1].Time, 10, 64)
 	if err != nil {
-		return err
+		return fmt.Errorf(
+			"error parsing prev transaction time: %v",
+			err,
+		)
 	}
 	for txIdx, tx := range block.AllTx[:max(len(block.AllTx)-1, 0)] {
 		if expectedTxHash := ComputeTransactionHash(&tx); expectedTxHash != tx.Hash {
@@ -225,7 +227,11 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 
 		txTime, err := strconv.ParseInt(tx.Time, 10, 64)
 		if err != nil {
-			return err
+			return fmt.Errorf(
+				"error parsing transaction time in transaction %d: %v",
+				txIdx,
+				err,
+			)
 		}
 		if txTime <= prevTxTime {
 			return fmt.Errorf(
@@ -237,7 +243,11 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 
 		hashInt, err := strconv.ParseInt(tx.Hash, 16, 64)
 		if err != nil {
-			return err
+			return fmt.Errorf(
+				"error parsing transaction hash in transaction %d: %v",
+				txIdx,
+				err,
+			)
 		}
 		// In theory each RSA key pair uses different N number, but in
 		// this assignment we set the value of n as a constant number
@@ -310,13 +320,17 @@ func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
 	// amount provided, your team will be the sender of those transactions.
 	// You need to fill in the other required fields to make this
 	// transaction valid.
-	for _, tx := range req.NewTx {
+	for txIdx, tx := range req.NewTx {
 		if tx.Time != "" && tx.Recv != 0 && tx.Amt != 0 && tx.Send == 0 && tx.Fee == 0 && tx.Hash == "" && tx.Sig == 0 {
 			tx.Send = rsa.E
 			tx.Hash = ComputeTransactionHash(&tx)
 			txHashInt, err := strconv.ParseInt(tx.Hash, 16, 64)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf(
+					"error filling incomplete new transaction %d: %v",
+					txIdx,
+					err,
+				)
 			}
 			tx.Sig = SignTransaction(txHashInt, rsa)
 		}
@@ -331,7 +345,7 @@ func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
 	lastTx := lastBlock.AllTx[len(lastBlock.AllTx)-1]
 	lastTxTime, err := strconv.ParseInt(lastTx.Time, 10, 64)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error parsing last transaction time: %v", err)
 	}
 
 	newBlockID := lastBlock.ID + 1
@@ -365,15 +379,15 @@ func Handle(req *Request, rsa *RSA) (*Request, error) {
 	balances := AccountBalances{}
 
 	if err := ValidateChain(&req.Chain, &balances, rsa); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("blockchain invalid: %v", err)
 	}
 
 	newBlock, err := Mine(req, &balances, rsa)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("error mining: %v", err)
 	}
 	if err := ValidateBlock(newBlock, &req.Chain[len(req.Chain)-1], &balances, rsa); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("invalid new block: %v", err)
 	}
 	req.Chain = append(req.Chain, *newBlock)
 

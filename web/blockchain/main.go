@@ -33,24 +33,33 @@ func parseHTTPReq(httpReq *http.Request) (chain.Request, error) {
 
 	compressedReq, err := base64.RawURLEncoding.DecodeString(encodedReq)
 	if err != nil {
-		return req, err
+		return req, fmt.Errorf(
+			"error decoding HTTP request cc payload: %v",
+			err,
+		)
 	}
 
 	reader, err := zlib.NewReader(bytes.NewReader(compressedReq))
 	if err != nil {
-		return req, err
+		return req, fmt.Errorf("error creating zlib reader: %v", err)
 	}
 
 	decompressedReq, err := io.ReadAll(reader)
 	if err != nil {
-		return req, err
+		return req, fmt.Errorf(
+			"error reading from zlib reader: %v",
+			err,
+		)
 	}
 	if err := reader.Close(); err != nil {
-		return req, err
+		return req, fmt.Errorf("error closing zlib reader: %v", err)
 	}
 
 	if err := json.Unmarshal(decompressedReq, &req); err != nil {
-		return req, err
+		return req, fmt.Errorf(
+			"error unmarshal JSON to blockchain request: %v",
+			err,
+		)
 	}
 
 	return req, nil
