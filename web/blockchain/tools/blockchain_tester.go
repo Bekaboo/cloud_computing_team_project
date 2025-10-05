@@ -142,7 +142,7 @@ func executeTest(serverURL, testDir string, tc TestCase, verbose bool) TestResul
 	}
 
 	// Step 3: Encode with Base64
-	encoded := base64.RawURLEncoding.EncodeToString(compressed.Bytes())
+	encoded := base64.URLEncoding.EncodeToString(compressed.Bytes())
 	// fmt.Printf("Encoded string %s\n", encoded)
 	// Step 4: Send HTTP request
 	url := fmt.Sprintf("%s/blockchain?cc=%s", serverURL, encoded)
