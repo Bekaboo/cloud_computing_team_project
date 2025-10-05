@@ -660,9 +660,9 @@ After getting a big picture by answering the above questions, you may start thin
     **Rationale for Work Division**
 
     - **Yara** specializes in data engineering and database management, so she leads the ETL pipeline and schema setup to ensure clean and reliable data for later use.
-    - **Shihua** focuses on backend and web service development, which requires strong API design skills and integration with Yara’s data outputs.
+    - **Shihua** focuses on backend and web service development, which requires strong API design skills and integration with Yara's data outputs.
     - **William** takes responsibility for testing and cloud deployment, since he has experience with CI/CD pipelines and cloud environments.
-    - The timeline is staggered so each member’s output feeds into the next stage (e.g., ETL → API → testing → deployment), ensuring smooth handoffs and continuous progress without bottlenecks.
+    - The timeline is staggered so each member's output feeds into the next stage (e.g., ETL → API → testing → deployment), ensuring smooth handoffs and continuous progress without bottlenecks.
 
     | **Task** | **Description** | **Assigned To** | **Internal Deadline** | Notes |
     | --- | --- | --- | --- | --- |
@@ -675,11 +675,11 @@ After getting a big picture by answering the above questions, you may start thin
 
 - ETL will be very time-consuming. It's very common that you have to rerun the ETL job because of a trivial error in your code. In light of this almost unavoidable event, what will you do to prevent, detect, and recover from such errors?
 
-    For detection, we’ll validate the row count after each stage to catch missing or duplicated data, perform schema validation after transformations, use checksums to detect duplicates, and track data quality metrics like null counts and value ranges.
+    For detection, we'll validate the row count after each stage to catch missing or duplicated data, perform schema validation after transformations, use checksums to detect duplicates, and track data quality metrics like null counts and value ranges.
 
-    For recovery, we’ll design the pipeline with checkpoints so we can resume from the last successful step, and make all operations idempotent, meaning rerunning them won’t create duplicates. Any failed records will go into a dead letter queue for later review, and we’ll use incremental daily batches so only a small portion needs rerunning if something fails.
+    For recovery, we'll design the pipeline with checkpoints so we can resume from the last successful step, and make all operations idempotent, meaning rerunning them won't create duplicates. Any failed records will go into a dead letter queue for later review, and we'll use incremental daily batches so only a small portion needs rerunning if something fails.
 
-    To save time, we’ll run parallel development, allowing different team members to test different transformations simultaneously. We’ll use sample testing, starting from small subsets (0.001%) and gradually scaling up to full data (100%), reducing debugging time. We’ll also cache intermediate results to skip recomputation of frequently used transformations and rely on ETL pipeline templates for reusable, standardized operations.
+    To save time, we'll run parallel development, allowing different team members to test different transformations simultaneously. We'll use sample testing, starting from small subsets (0.001%) and gradually scaling up to full data (100%), reducing debugging time. We'll also cache intermediate results to skip recomputation of frequently used transformations and rely on ETL pipeline templates for reusable, standardized operations.
 
 
 ## Question 5: Git and Code Review
@@ -758,7 +758,7 @@ If we can connect directly to the VM, we use lightweight Linux utilities for rea
 
 **2. Without SSH Access (e.g., Kubernetes Cluster):**
 
-When direct access isn’t available, we rely on **cluster monitoring tools**:
+When direct access isn't available, we rely on **cluster monitoring tools**:
 
 - Use `kubectl top nodes` or `kubectl describe node <node-name>` to view resource usage.
 - If the **metrics-server** is enabled, we can pull usage metrics through `/apis/metrics.k8s.io/v1beta1/nodes`.
