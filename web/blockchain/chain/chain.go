@@ -286,6 +286,26 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 	// transactions' fee to the miner
 	rewardTxIdx := len(block.AllTx) - 1
 	rewardTx := block.AllTx[rewardTxIdx]
+
+	if rewardTx.Send != 0 {
+		return fmt.Errorf(
+			"reward transaction %v must not have Send field",
+			rewardTxIdx,
+		)
+	}
+	if rewardTx.Sig != 0 {
+		return fmt.Errorf(
+			"reward transaction %v must not have Sig field",
+			rewardTxIdx,
+		)
+	}
+	if rewardTx.Fee != 0 {
+		return fmt.Errorf(
+			"reward transaction %v must not have Fee field",
+			rewardTxIdx,
+		)
+	}
+
 	reward := rewardTx.Amt + rewardTx.Fee
 	expectedReward := GetMiningReward(block.ID)
 	if reward != expectedReward {
