@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/base64"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -43,7 +44,10 @@ func main() {
 	results := runTests(*serverURL, *testDir, testCases, *verbose)
 
 	// Print summary
-	printSummary(results)
+	failed := printSummary(results)
+	if failed > 0 {
+		os.Exit(1)
+	}
 }
 
 // getTestCases returns all test case definitions
@@ -78,7 +82,15 @@ func runTests(serverURL string, testDir string, testCases []TestCase, verbose bo
 
 		if result.Passed {
 			if verbose {
-				fmt.Printf("PASSED\n\n")
+				fmt.Printf("PASSED\n")
+				// output the content of the second line
+				if !tc.ExpectValid {
+					lines := strings.Split(strings.TrimSpace(result.Got), "\n")
+					if len(lines) >= 2 {
+						fmt.Printf("- INVALID reason: %s\n", strings.TrimSpace(lines[1]))
+					}
+				}
+				fmt.Printf("\n")
 			}
 		} else {
 			if !verbose {
@@ -109,10 +121,17 @@ func executeTest(serverURL, testDir string, tc TestCase, verbose bool) TestResul
 		return result
 	}
 
+	var minified bytes.Buffer
+	err = json.Compact(&minified, jsonData)
+	if err != nil {
+		result.Error = fmt.Sprintf("Failed to minify JSON: %v", err)
+		return result
+	}
+
 	// Step 2: Compress with zlib
 	var compressed bytes.Buffer
 	writer := zlib.NewWriter(&compressed)
-	_, err = writer.Write(jsonData)
+	_, err = writer.Write(minified.Bytes())
 	if err != nil {
 		result.Error = fmt.Sprintf("zlib compress error: %v", err)
 		return result
@@ -124,8 +143,8 @@ func executeTest(serverURL, testDir string, tc TestCase, verbose bool) TestResul
 	}
 
 	// Step 3: Encode with Base64
-	encoded := base64.URLEncoding.EncodeToString(compressed.Bytes())
-
+	encoded := base64.RawURLEncoding.EncodeToString(compressed.Bytes())
+	// fmt.Printf("Encoded string %s\n", encoded)
 	// Step 4: Send HTTP request
 	url := fmt.Sprintf("%s/blockchain?cc=%s", serverURL, encoded)
 	resp, err := http.Get(url)
@@ -188,7 +207,7 @@ func validateResponse(response string, expectValid bool, verbose bool) bool {
 	}
 }
 
-func printSummary(results []TestResult) {
+func printSummary(results []TestResult) int {
 	fmt.Printf("\n=== Test Summary ===\n")
 
 	passed := 0
@@ -206,7 +225,7 @@ func printSummary(results []TestResult) {
 
 	if total == 0 {
 		fmt.Printf("No tests were executed.\n")
-		return
+		return failed
 	}
 
 	fmt.Printf("Total Tests: %d\n", total)
@@ -229,4 +248,5 @@ func printSummary(results []TestResult) {
 	if passed == total {
 		fmt.Printf("\nAll tests passed!\n")
 	}
+	return failed
 }
