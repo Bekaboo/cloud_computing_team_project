@@ -118,7 +118,7 @@ func VerifySignature(signature int64, hash int64, rsa *RSA) bool {
 	).Cmp(big.NewInt(hash)) == 0
 }
 
-// SignTransaction signs a transaction hash with private key
+// SignTransaction return the signature for a transaction hash with private key
 // Sign: sig = hash^d mod n
 func SignTransaction(hash int64, rsa *RSA) int64 {
 	return new(big.Int).Exp(
