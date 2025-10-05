@@ -184,7 +184,7 @@ func FindPoW(blockID int, prevHash string, transactions []Transaction, target st
 
 func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rsa *RSA) error {
 	if len(block.AllTx) == 0 {
-		return fmt.Errorf("block has no transaction, should at lease have one reward transaction")
+		return fmt.Errorf("block has no transaction, should at least have one reward transaction")
 	}
 
 	if block.ID != prevBlock.ID+1 {
