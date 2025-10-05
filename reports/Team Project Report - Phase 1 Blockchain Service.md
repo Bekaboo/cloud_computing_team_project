@@ -483,87 +483,59 @@ During the implementation of the team project, you have the chance to explore di
     | Multi-master Support | Built-in | Manual configuration | Built-in |
     | State Management | S3/GCS bucket | Local files | Ansible inventory |
 
-    Advantages and Disadvantages
+    **Advantages and Disadvantages**
 
-    **kops**
+    - **kops**:
 
-    **Advantages:**
+        Advantages:
 
-    - **Production-ready defaults**: Configures HA masters, auto-scaling, and networking out-of-the-box
-    - **Infrastructure as Code**: Stores cluster state in S3/GCS for version control
-    - **Rolling updates**: Enables seamless cluster upgrades with zero downtime
-    - **AWS integration**: Offers deep integration with AWS services (IAM, ELB, Route53)
-    - **Validation tools**: Includes built-in cluster validation and health checks
+        - Production-ready defaults: Configures HA masters, auto-scaling, and networking out-of-the-box
+        - Infrastructure as Code: Stores cluster state in S3/GCS for version control
+        - Rolling updates: Enables seamless cluster upgrades with zero downtime
+        - AWS integration: Offers deep integration with AWS services (IAM, ELB, Route53)
+        - Validation tools: Includes built-in cluster validation and health checks
 
-    **Disadvantages:**
+        Disadvantages:
 
-    - **Cloud limitations**: Provides best support for AWS, limited functionality for other clouds
-    - **Opinionated**: Offers less flexibility in customizing cluster architecture
-    - **State dependency**: Requires external state storage (S3 bucket)
-    - **Network complexity**: Makes VPC and subnet management potentially complex
+        - Cloud limitations: Provides best support for AWS, limited functionality for other clouds
+        - Opinionated: Offers less flexibility in customizing cluster architecture
+        - State dependency: Requires external state storage (S3 bucket)
+        - Network complexity: Makes VPC and subnet management potentially complex
 
-    ### **kubeadm**
+    - **kubeadm**
 
-    **Advantages:**
+        Advantages:
 
-    - **Official tool**: Maintained by Kubernetes SIG, adheres to best practices
-    - **Cloud-agnostic**: Functions on any infrastructure (bare metal, VMs, cloud)
-    - **Full control**: Provides complete flexibility over cluster configuration
-    - **Learning value**: Builds deep understanding of Kubernetes components
-    - **Lightweight**: Runs with minimal overhead and no external dependencies
+        - Official tool: Maintained by Kubernetes SIG, adheres to best practices
+        - Cloud-agnostic: Functions on any infrastructure (bare metal, VMs, cloud)
+        - Full control: Provides complete flexibility over cluster configuration
+        - Learning value: Builds deep understanding of Kubernetes components
+        - Lightweight: Runs with minimal overhead and no external dependencies
 
-    **Disadvantages:**
+        Disadvantages:
 
-    - **Manual everything**: Requires manual setup of HA, networking, and storage
-    - **No infrastructure provisioning**: Requires nodes to be provisioned separately
-    - **Complex HA setup**: Needs additional configuration for multi-master deployment
-    - **Upgrade challenges**: Involves manual upgrade process with potential downtime
-    - **Certificate management**: Requires manual certificate rotation
+        - Manual everything: Requires manual setup of HA, networking, and storage
+        - No infrastructure provisioning: Requires nodes to be provisioned separately
+        - Complex HA setup: Needs additional configuration for multi-master deployment
+        - Upgrade challenges: Involves manual upgrade process with potential downtime
+        - Certificate management: Requires manual certificate rotation
 
-    ### **Kubespray**
+    - **Kubespray**
 
-    **Advantages:**
+        Advantages:
 
-    - **Idempotent**: Uses Ansible to ensure consistent cluster state
-    - **Highly customizable**: Offers extensive configuration options via variables
-    - **Multi-platform**: Supports various OS distributions
-    - **Offline installation**: Works in air-gapped environments
-    - **Add-ons included**: Comes with common add-ons (metrics-server, ingress)
+        - Idempotent: Uses Ansible to ensure consistent cluster state
+        - Highly customizable: Offers extensive configuration options via variables
+        - Multi-platform: Supports various OS distributions
+        - Offline installation: Works in air-gapped environments
+        - Add-ons included: Comes with common add-ons (metrics-server, ingress)
 
-    **Disadvantages:**
+        Disadvantages:
 
-    - **Ansible dependency**: Requires Ansible knowledge and setup
-    - **Slower deployment**: Takes longer than kops for initial setup
-    - **Complex troubleshooting**: Makes debugging Ansible playbooks challenging
-    - **Version lag**: May lag behind latest Kubernetes releases
-
-    ### **Recommendation for Our Project**
-
-    ```mermaid
-    graph TD
-    A[Project Requirements] --> B{Learning}
-    A --> C{Production}
-
-    B --> D[kubeadm]
-    D --> E[Benefits:<br/>- Deep learning<br/>- Full control<br/>- Cost-effective]
-
-    C --> F[kops]
-    F --> G[Benefits:<br/>- Production-ready<br/>- Auto-scaling<br/>- Easy upgrades]
-
-    H[Hybrid Approach]
-    H --> I[Dev: kubeadm<br/>Staging: Kubespray<br/>Prod: kops/EKS]
-    ```
-
-    For our project:
-
-    1. Use **kubeadm** for learning and development
-        - Understand Kubernetes internals
-        - Manual configuration helps learning
-        - Cost-effective for experimentation
-    2.  Migrate to **kops** or managed service (EKS)
-        - Production-ready features
-        - Automated scaling for handling load tests
-        - Easier cluster lifecycle management
+        - Ansible dependency: Requires Ansible knowledge and setup
+        - Slower deployment: Takes longer than kops for initial setup
+        - Complex troubleshooting: Makes debugging Ansible playbooks challenging
+        - Version lag: May lag behind latest Kubernetes releases
 
 - Since one pod in your Kubernetes cluster is not enough to reach the target throughput, how do you plan to scale up your web service? Explain which method you will adopt and how you reached this decision.
 
