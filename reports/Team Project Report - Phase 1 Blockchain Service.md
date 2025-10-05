@@ -724,18 +724,20 @@ Fill in the form if your team was able to achieve the Blockchain Service target 
 
 If your team was among the first 10 to reach the Blockchain Service checkpoint by 10/05 and thus eligible for the first mover bonus, please provide the following information to allow the teaching staff to verify and grant you the bonus.
 
+![first-mover-class-scoreboard](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/first-mover-class-scoreboard.png)
+
 You need to fill the table below to describe the submission that achieved the Blockchain Service checkpoint, label the code that you used for the submission and push to your team's GitHub repository, and provide a screenshot of the complete scoreboard to serve as evidence of your team's ranking. Note that you need to take the screenshot immediately after you achieve the bonus, otherwise making more submissions may overwrite the scoreboard.
 
 |  | Blockchain Service |
 | --- | --- |
-| score |  |
-| submission id |  |
-| throughput |  |
-| correctness |  |
-| latency |  |
-| error |  |
-| date AND time of submission (e.g., 2025-02-22 19:11:08) |  |
-| ranking for first mover bonus (e.g., 1, 2, …, 10) |  |
+| score | 10.9 |
+| submission id | 2845342 |
+| throughput | 12439 |
+| correctness | 96.3 |
+| latency | 35.1 |
+| error | 0.0 |
+| date AND time of submission (e.g., 2025-02-22 19:11:08) | 2025-10-05 17:54:36 |
+| ranking for first mover bonus (e.g., 1, 2, …, 10) | 2 |
 
 Please push the code that you used to reach the target RPS and tag your git commit as "firstMover-blockchain" so that we know you completed this bonus at that commit.
 
@@ -747,10 +749,10 @@ Fill in the form if your team was able to make a 10-minute Blockchain Service su
 
 |  | Blockchain Service |
 | --- | --- |
-| score |  |
-| submission id |  |
-| throughput |  |
-| latency |  |
-| correctness |  |
-| error |  |
-| date/time |  |
+| score | 10.9 |
+| submission id | 2845342 |
+| throughput | 12439 |
+| latency | 96.3 |
+| correctness | 35.1 |
+| error | 0.0 |
+| date/time | 2025-10-05 17:54:36 |
