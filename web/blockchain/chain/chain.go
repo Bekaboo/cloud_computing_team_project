@@ -265,10 +265,12 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 	}
 
 	// Validate rewarding transaction for the miner
+	// Notice: The rewarding transaction DOES NOT include previous
+	// transactions' fee to the miner
 	rewardTxIdx := len(block.AllTx) - 1
 	rewardTx := block.AllTx[rewardTxIdx]
 	reward := rewardTx.Amt + rewardTx.Fee
-	expectedReward := GetMiningReward(block.ID) + totalTxFee
+	expectedReward := GetMiningReward(block.ID)
 	if reward != expectedReward {
 		return fmt.Errorf(
 			"wrong reward in reward transaction %v: expected %v, got %v",
@@ -277,7 +279,7 @@ func ValidateBlock(block *Block, prevBlock *Block, balances *AccountBalances, rs
 			reward,
 		)
 	}
-	(*balances)[rewardTx.Recv] = (*balances)[rewardTx.Recv] + reward
+	(*balances)[rewardTx.Recv] = (*balances)[rewardTx.Recv] + reward + totalTxFee
 
 	return nil
 }
@@ -312,14 +314,10 @@ func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
 
 	newBlockID := lastBlock.ID + 1
 
-	totalTxFee := int64(0)
-	for _, tx := range req.NewTx {
-		totalTxFee = totalTxFee + tx.Fee
-	}
 	rewardTx := Transaction{
 		Time: strconv.FormatInt(lastTxTime+BlockTimeNS, 10),
 		Recv: rsa.E,
-		Amt:  totalTxFee + GetMiningReward(newBlockID),
+		Amt:  GetMiningReward(newBlockID),
 	}
 	rewardTx.Hash = ComputeTransactionHash(&rewardTx)
 	newAllTx := append(req.NewTx, rewardTx)
