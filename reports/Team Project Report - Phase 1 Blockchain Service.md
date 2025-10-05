@@ -728,146 +728,111 @@ Debugging capabilities are going to be crucial to achieving the set targets for 
 
 - What should you look for when selecting a logging library?
 
-**1. Performance Impact:**
+1. Performance Impact: We look for libraries that support asynchronous logging, so log writing happens in the background without blocking the main program. We also prefer configurable buffer sizes to handle bursts of logs efficiently and lazy evaluation, where messages are only formatted when actually needed. These features help minimize latency and keep our application responsive.
+2. Features: We value flexible log levels (such as DEBUG, INFO, WARN, ERROR) and filtering options to control log verbosity. We also look for contextual logging capabilities, allowing us to attach metadata like request IDs or user sessions to trace issues more effectively across services.
 
-
-We look for libraries that support **asynchronous logging**, so log writing happens in the background without blocking the main program. We also prefer **configurable buffer sizes** to handle bursts of logs efficiently and **lazy evaluation**, where messages are only formatted when actually needed. These features help minimize latency and keep our application responsive.
-
-**2. Features:**
-
-We value flexible **log levels** (such as DEBUG, INFO, WARN, ERROR) and **filtering options** to control log verbosity. We also look for **contextual logging** capabilities, allowing us to attach metadata like request IDs or user sessions to trace issues more effectively across services.
-
-**3. Structured Logging:**
-
-We prefer libraries that support **structured logs**, where information is stored as key-value pairs rather than plain text. This format makes it easier to query, filter, and analyze logs in centralized systems like Elasticsearch or CloudWatch.
-
-**Recommended Libraries:**
-
-- **Java:** SLF4J with Logback (strong async support)
-- **Go:** Zap (high performance) or Logrus (feature-rich)
-- **Python:** structlog or built-in logging with QueueHandler
-- **Node.js:** Winston or Bunyan
 - How do you monitor your VM's CPU usage, and memory usage if you have direct access to them? If the VMs are in a Kubernetes cluster and you don't have SSH access to them, how would you monitor their CPU and memory usage?
 
-**1. With SSH Access:**
+    If we can connect directly to the VM, we use lightweight Linux utilities for real-time monitoring and deeper analysis:
 
+    - **CPU usage:** Commands like `top` or `htop` give an overview of active processes and CPU load. For more detailed metrics, `mpstat -P ALL` shows per-core usage, and `sar -u` provides CPU trends over time.
+    - **Memory usage:** We use `free -h` for a quick summary and `vmstat` or `cat /proc/meminfo` for more granular memory statistics.
+    - **Process-level insights:** Tools like `ps aux` and `pidstat -p <PID>` help identify which processes are consuming resources.
+    - **Disk I/O:** Since I/O bottlenecks can mimic CPU issues, we also check with `iostat` or `iotop`.
 
-If we can connect directly to the VM, we use lightweight Linux utilities for real-time monitoring and deeper analysis:
+    When direct access isn't available, we rely on **cluster monitoring tools**:
 
-- **CPU usage:** Commands like `top` or `htop` give an overview of active processes and CPU load. For more detailed metrics, `mpstat -P ALL` shows per-core usage, and `sar -u` provides CPU trends over time.
-- **Memory usage:** We use `free -h` for a quick summary and `vmstat` or `cat /proc/meminfo` for more granular memory statistics.
-- **Process-level insights:** Tools like `ps aux` and `pidstat -p <PID>` help identify which processes are consuming resources.
-- **Disk I/O:** Since I/O bottlenecks can mimic CPU issues, we also check with `iostat` or `iotop`.
+    - Use `kubectl top nodes` or `kubectl describe node <node-name>` to view resource usage.
+    - If the **metrics-server** is enabled, we can pull usage metrics through `/apis/metrics.k8s.io/v1beta1/nodes`.
+    - For detailed monitoring and alerting, we integrate **Prometheus** to query metrics like CPU and memory consumption, and visualize trends through **Grafana dashboards**.
 
-**2. Without SSH Access (e.g., Kubernetes Cluster):**
-
-When direct access isn't available, we rely on **cluster monitoring tools**:
-
-- Use `kubectl top nodes` or `kubectl describe node <node-name>` to view resource usage.
-- If the **metrics-server** is enabled, we can pull usage metrics through `/apis/metrics.k8s.io/v1beta1/nodes`.
-- For detailed monitoring and alerting, we integrate **Prometheus** to query metrics like CPU and memory consumption, and visualize trends through **Grafana dashboards**.
 - How do you monitor the CPU and memory usage of a Kubernetes pod? Give specific commands. How will you identify if one of them is the bottleneck of your system?
 
-**1. Real-Time Monitoring:**
+    1. Real-Time Monitoring: We use the `kubectl top` command to get live resource usage for pods. For example, `kubectl top pod <pod-name>` shows the CPU and memory consumption of a specific pod, while `kubectl top pods --all-namespaces --sort-by=cpu` lists all pods sorted by CPU usage. Running this under a watch command (`watch -n 1 kubectl top pod <pod-name>`) allows us to continuously observe resource fluctuations in real time.
+    2. Detailed Pod Metrics: When we need more detail, `kubectl describe pod <pod-name>` provides container-level statistics, restart counts, and limit settings. If we need structured data, we can export pod status as JSON and inspect container resource fields. This helps verify whether resource requests and limits are properly configured.
+    3. Historical Analysis: For long-term trends, we rely on Prometheus and Grafana. Prometheus queries, such as tracking `container_memory_usage_bytes` or `container_cpu_usage_seconds_total`, let us analyze historical performance data, visualize patterns, and detect gradual resource leaks or spikes.
+    4. Bottleneck Identification: To detect potential issues, we check if any pods consistently use more than 80% of their CPU or memory allocation, which usually indicates a resource bottleneck. We also track pods with frequent restarts—often a sign of memory leaks or OOM (Out of Memory) kills—and verify whether the container is hitting its resource limits using `kubectl describe pod`.
 
+    ```bash
+    #Specific Commands
+    # Basic monitoring
+    kubectl top pod tweet-service-7d4b5c8-x2nm
+    kubectl top pods --all-namespaces --sort-by=cpu
 
-We use the **`kubectl top`** command to get live resource usage for pods. For example, `kubectl top pod <pod-name>` shows the CPU and memory consumption of a specific pod, while `kubectl top pods --all-namespaces --sort-by=cpu` lists all pods sorted by CPU usage. Running this under a watch command (`watch -n 1 kubectl top pod <pod-name>`) allows us to continuously observe resource fluctuations in real time.
+    # Detailed pod metrics
+    kubectl describe pod tweet-service-7d4b5c8-x2nm
 
-**2. Detailed Pod Metrics:**
+    # Container-level resources
+    kubectl get pod tweet-service-7d4b5c8-x2nm -o json | \
+    jq '.status.containerStatuses[].resources'
 
-When we need more detail, `kubectl describe pod <pod-name>` provides container-level statistics, restart counts, and limit settings. If we need structured data, we can export pod status as JSON and inspect container resource fields. This helps verify whether resource requests and limits are properly configured.
+    # Real-time monitoring
+    watch -n 1 kubectl top pod tweet-service-7d4b5c8-x2nm
 
-**3. Historical Analysis:**
+    # Historical data via Prometheus
+    kubectl exec -it prometheus-0 -- promtool query instant \
+    http://localhost:9090 \
+    'container_memory_usage_bytes{pod="tweet-service-7d4b5c8-x2nm"}'
 
-For long-term trends, we rely on **Prometheus** and **Grafana**. Prometheus queries, such as tracking `container_memory_usage_bytes` or `container_cpu_usage_seconds_total`, let us analyze historical performance data, visualize patterns, and detect gradual resource leaks or spikes.
+    #Identifying Bottlenecks
+    # CPU bottleneck detection
+    kubectl top pods | awk '$3+0 > 80 {print "CPU bottleneck:", $1, $3"%"}'
 
-**4. Bottleneck Identification:**
+    # Memory bottleneck detection
+    kubectl top pods | awk '$5+0 > 80 {print "Memory bottleneck:", $1, $5"%"}'
 
-To detect potential issues, we check if any pods consistently use more than 80% of their CPU or memory allocation, which usually indicates a **resource bottleneck**. We also track pods with frequent restarts—often a sign of **memory leaks or OOM (Out of Memory) kills**—and verify whether the container is hitting its resource limits using `kubectl describe pod`.
+    # Pod restart analysis (memory leaks)
+    kubectl get pods -o json | \
+    jq '.items[] | select(.status.containerStatuses[].restartCount > 5)'
 
-```bash
-#Specific Commands
-# Basic monitoring
-kubectl top pod tweet-service-7d4b5c8-x2nm
-kubectl top pods --all-namespaces --sort-by=cpu
-
-# Detailed pod metrics
-kubectl describe pod tweet-service-7d4b5c8-x2nm
-
-# Container-level resources
-kubectl get pod tweet-service-7d4b5c8-x2nm -o json | \
-jq '.status.containerStatuses[].resources'
-
-# Real-time monitoring
-watch -n 1 kubectl top pod tweet-service-7d4b5c8-x2nm
-
-# Historical data via Prometheus
-kubectl exec -it prometheus-0 -- promtool query instant \
-http://localhost:9090 \
-'container_memory_usage_bytes{pod="tweet-service-7d4b5c8-x2nm"}'
-
-#Identifying Bottlenecks
-# CPU bottleneck detection
-kubectl top pods | awk '$3+0 > 80 {print "CPU bottleneck:", $1, $3"%"}'
-
-# Memory bottleneck detection
-kubectl top pods | awk '$5+0 > 80 {print "Memory bottleneck:", $1, $5"%"}'
-
-# Pod restart analysis (memory leaks)
-kubectl get pods -o json | \
-jq '.items[] | select(.status.containerStatuses[].restartCount > 5)'
-
-# Resource limit hitting
-kubectl describe pod <pod> | grep -A 3 "Limits:"
-```
+    # Resource limit hitting
+    kubectl describe pod <pod> | grep -A 3 "Limits:"
+    ```
 
 - How can you find out the execution details of a MySQL query? (e.g., what indexes it will use etc.)
 
-**EXPLAIN and EXPLAIN ANALYZE:**
+    ```sql
+    -- Enable slow query log
+    SET GLOBAL slow_query_log = 'ON';
+    SET GLOBAL long_query_time = 1;
+    SET GLOBAL log_queries_not_using_indexes = 'ON';
 
+    -- Analyze slow query log
+    mysqldumpslow -t 10 /var/log/mysql/slow.log
+    pt-query-digest /var/log/mysql/slow.log
+    ```
 
-```sql
--- Enable slow query log
-SET GLOBAL slow_query_log = 'ON';
-SET GLOBAL long_query_time = 1;
-SET GLOBAL log_queries_not_using_indexes = 'ON';
+    Query Profiling:
 
--- Analyze slow query log
-mysqldumpslow -t 10 /var/log/mysql/slow.log
-pt-query-digest /var/log/mysql/slow.log
-```
+    ```sql
+    -- Enable profiling
+    SET profiling = 1;
 
-Query Profiling:
+    -- Run query
+    SELECT * FROM tweets WHERE user_id = 12345;
 
-```sql
--- Enable profiling
-SET profiling = 1;
+    -- View profile
+    SHOW PROFILES;
+    SHOW PROFILE FOR QUERY 1;
+    SHOW PROFILE CPU, BLOCK IO FOR QUERY 1;
 
--- Run query
-SELECT * FROM tweets WHERE user_id = 12345;
+    -- Performance schema
+    SELECT * FROM performance_schema.events_statements_summary_by_digest
+    ORDER BY SUM_TIMER_WAIT DESC LIMIT 10;
+    ```
 
--- View profile
-SHOW PROFILES;
-SHOW PROFILE FOR QUERY 1;
-SHOW PROFILE CPU, BLOCK IO FOR QUERY 1;
+    Slow Query Log:
 
--- Performance schema
-SELECT * FROM performance_schema.events_statements_summary_by_digest
-ORDER BY SUM_TIMER_WAIT DESC LIMIT 10;
-```
+    ```sql
+    **-- Enable slow query log
+    SET GLOBAL slow_query_log = 'ON';
+    SET GLOBAL long_query_time = 1;
+    SET GLOBAL log_queries_not_using_indexes = 'ON';
 
-Slow Query Log:
-
-```sql
-**-- Enable slow query log
-SET GLOBAL slow_query_log = 'ON';
-SET GLOBAL long_query_time = 1;
-SET GLOBAL log_queries_not_using_indexes = 'ON';
-
--- Analyze slow query log
-mysqldumpslow -t 10 /var/log/mysql/slow.log
-pt-query-digest /var/log/mysql/slow.log**
-```
+    -- Analyze slow query log
+    mysqldumpslow -t 10 /var/log/mysql/slow.log
+    pt-query-digest /var/log/mysql/slow.log**
+    ```
 
 - ~~Read through the MySQL primer carefully. Quote the terminologies that you think will impact the database tier performance.~~
 
