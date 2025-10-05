@@ -198,9 +198,9 @@ During the implementation of the team project, you have the chance to explore di
         end
     ```
 
-    (b) way to ensure the correctness of the ETL result: We plan to validate the ETL correctness by processing a smaller representative dataset (<=60GB) in-memory using Python on a normal PC, then comparing these results results against the Spark ETL output to verify consistency.
+    (b) Way to ensure the correctness of the ETL result: We plan to validate the ETL correctness by processing a smaller representative dataset (<=60GB) in-memory using Python on a normal PC, then comparing these results results against the Spark ETL output to verify consistency.
 
-    (c) solution for ETL data reuse: We will implement checkpointing for valuable intermediate results to save Spark transformations. This also allows the process to resume from points of failure.
+    (c) Solution for ETL data reuse: We will implement checkpointing for valuable intermediate results to save Spark transformations. This also allows the process to resume from points of failure.
 
 - Which ETL tools (Hadoop Streaming, Hadoop Batch Processing, Apache Spark, etc.) do you plan to use? How does it fit into your ETL process? What about its development convenience, expressiveness, runtime performance, and tools for debugging given the large dataset?
 
