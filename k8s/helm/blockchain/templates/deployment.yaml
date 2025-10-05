@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "{{ .Values.blockchain.releaseName }}-deployment"
+spec:
+  replicas: {{ .Values.blockchain.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Values.blockchain.releaseName }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.blockchain.releaseName }}
+    spec:
+      containers:
+        - name: {{ .Values.blockchain.releaseName }}
+          image: "{{ .Values.blockchain.image }}:{{ .Values.blockchain.tag }}"
+          ports:
+            - containerPort: {{ .Values.blockchain.service.targetPort }}
+          env:
+            - name: TEAM_NAME
+              value: "{{ .Values.blockchain.teamName }}"
+            - name: TEAM_AWS_ACCOUNT_ID
+              value: "{{ .Values.blockchain.teamAwsAccountId }}"
+            - name: RSA_N
+              value: "{{ .Values.blockchain.rsa.n }}"
+            - name: RSA_E
+              value: "{{ .Values.blockchain.rsa.e }}"
+            - name: RSA_D
+              value: "{{ .Values.blockchain.rsa.d }}"
+          resources:
+            requests:
+              cpu: {{ .Values.blockchain.resources.requests.cpu }}
+              memory: {{ .Values.blockchain.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.blockchain.resources.limits.cpu }}
+              memory: {{ .Values.blockchain.resources.limits.memory }}

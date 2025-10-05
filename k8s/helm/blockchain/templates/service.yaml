@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: "{{ .Values.blockchain.releaseName }}-service"
+  labels:
+    app: "{{ .Values.blockchain.releaseName }}-service"
+spec:
+  type: {{ .Values.blockchain.service.type }}
+  ports:
+    - port: {{ .Values.blockchain.service.port }}
+      targetPort: {{ .Values.blockchain.service.targetPort }}
+  selector:
+    app: {{ .Values.blockchain.releaseName }}
