@@ -23,7 +23,7 @@ var rsaE = os.Getenv("RSA_E")
 var rsaD = os.Getenv("RSA_D")
 
 // parseHTTPReq parse an HTTP request and return the extracted blockchain request
-func parseHTTPReq(httpReq *http.Request) (blockChainReq chain.Request, err error) {
+func parseHTTPReq(httpReq *http.Request) (chain.Request, error) {
 	var req chain.Request
 
 	encodedReq := httpReq.URL.Query().Get("cc")
