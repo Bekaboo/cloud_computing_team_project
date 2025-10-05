@@ -181,22 +181,7 @@ During the implementation of the team project, you have the chance to explore di
 
     (a) preliminary plan for the ETL process: We plan to use Spark on GCP Compute Engine to first extract raw tweets, then filter for valid tweets, and finally transform them into three normalized tables representing the relational schema. These transformed datasets will then be loaded into a MySQL database, which serves as the backend for the web service API.
 
-    ```mermaid
-    flowchart LR
-        subgraph ETL["Spark ETL<br>GCP"]
-            A[Raw Tweets<br>AWS S3] -->|Extract & Filter| C[Valid Tweets]
-            C -->|User Info| D[Users]
-            C -->|Contact Info| E[Contact]
-            C -->|Hashtag Info| F[Hashtag]
-        end
-
-        subgraph DB["MySQL Storage & API"]
-            D --> G[Database<br>MySQL]
-            E --> G
-            F --> G
-            G --> H[Web Service<br>AWS EC2]
-        end
-    ```
+    ![etl-mysql-design](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/etl-mysql-design.png)
 
     (b) Way to ensure the correctness of the ETL result: We plan to validate the ETL correctness by processing a smaller representative dataset (<=60GB) in-memory using Python on a normal PC, then comparing these results results against the Spark ETL output to verify consistency.
 
@@ -297,75 +282,7 @@ During the implementation of the team project, you have the chance to explore di
 
     Our architecture follows a microservices pattern deployed on Kubernetes, with clear separation between ETL pipeline, web services, and data storage layers:
 
-    ```mermaid
-    flowchart TB
-    subgraph "External Layer"
-    Client[Client Applications]
-    CDN[CloudFront CDN]
-    end
-
-    subgraph "AWS Cloud"
-    subgraph "Load Balancing Layer"
-    ALB[Application Load Balancer<br/>Layer 7]
-    NLB[Network Load Balancer<br/>Layer 4 - Backup]
-    end
-
-    subgraph "Kubernetes Cluster (EKS/kops)"
-    subgraph "Ingress Controller"
-    NGINX[NGINX Ingress<br/>3 replicas]
-    end
-
-    subgraph "API Gateway Layer"
-    Gateway[API Gateway Service<br/>3 pods - 2CPU/4GB each]
-    end
-
-    subgraph "Microservices Layer"
-    UserSvc[User Service<br/>5 pods - 1CPU/2GB each]
-    TweetSvc[Tweet Service<br/>8 pods - 2CPU/4GB each]
-    SearchSvc[Search Service<br/>4 pods - 1.5CPU/3GB each]
-    CacheSvc[Cache Service<br/>3 pods - 1CPU/8GB each]
-    end
-
-    subgraph "Data Access Layer"
-    DBProxy[MySQL Proxy/Connection Pool<br/>3 pods - 1CPU/2GB each]
-    RedisCluster[Redis Cluster<br/>6 pods - 1CPU/4GB each]
-    end
-    end
-
-    subgraph "Data Storage Layer"
-    MySQL1[(MySQL Primary<br/>RDS - db.r5.2xlarge)]
-    MySQL2[(MySQL Read Replicas<br/>2x db.r5.xlarge)]
-    S3[S3 Bucket<br/>Static Assets]
-    end
-
-    subgraph "ETL Pipeline (Separate)"
-    Spark[Spark on GCP<br/>Dataproc Cluster]
-    end
-    end
-
-    Client --> CDN
-    CDN --> ALB
-    ALB --> NGINX
-    NGINX --> Gateway
-    Gateway --> UserSvc
-    Gateway --> TweetSvc
-    Gateway --> SearchSvc
-
-    UserSvc --> CacheSvc
-    TweetSvc --> CacheSvc
-    SearchSvc --> CacheSvc
-
-    CacheSvc --> RedisCluster
-    UserSvc --> DBProxy
-    TweetSvc --> DBProxy
-    SearchSvc --> DBProxy
-
-    DBProxy --> MySQL1
-    DBProxy --> MySQL2
-
-    Spark --> MySQL1
-    TweetSvc --> S3
-    ```
+    ![end-to-end-design](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/end-to-end-design.png)
 
     **Kubernetes Cluster Resource Distribution**
 
@@ -430,29 +347,9 @@ During the implementation of the team project, you have the chance to explore di
 
     **Scaling Strategy**
 
-    ```mermaid
-    graph LR
-    subgraph "Auto-Scaling Triggers"
-    CPU[CPU > 70%]
-    Memory[Memory > 80%]
-    RPS[RPS > 1000/pod]
-    Queue[Queue Depth > 100]
-    end
+    ![scaling-strategy](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/scaling-strategy.png)
 
-    subgraph "Scaling Actions"
-    HPA[Horizontal Pod Autoscaler]
-    VPA[Vertical Pod Autoscaler]
-    CA[Cluster Autoscaler]
-    end
-
-    CPU --> HPA
-    Memory --> VPA
-    RPS --> HPA
-    Queue --> HPA
-    HPA --> CA
-    ```
-
-    Resource Allocation Justification
+    **Resource Allocation Justification**
 
     - Tweet Service (35% of resources):
         - Highest traffic volume
@@ -558,60 +455,25 @@ During the implementation of the team project, you have the chance to explore di
 
 - Your team will be required to orchestrate the deployment of your microservices using Terraform, Kubernetes, and Helm. Briefly explain the functional role of these components.
 
-    **Terraform** (Infrastructure as Code):
+    - **Terraform** (Infrastructure as Code):
+        - Provisions cloud resources (VPC, subnets, security groups, RDS, S3)
+        - Manages Kubernetes cluster infrastructure (master/worker nodes)
+        - Handles IAM roles and policies for service accounts
+        - State management for infrastructure versioning
+    - **Kubernetes** (Container Orchestration):
+        - Schedules and runs containerized microservices
+        - Manages service discovery and internal load balancing
+        - Handles rolling updates and rollbacks
+        - Provides health checks and self-healing
+    - **Helm** (Kubernetes Package Manager):
+        - Templates Kubernetes manifests for different environments
+        - Manages application dependencies (Redis, MySQL proxy)
+        - Simplifies deployment with parameterized values
+        - Tracks release history and enables rollbacks
 
-    - Provisions cloud resources (VPC, subnets, security groups, RDS, S3)
-    - Manages Kubernetes cluster infrastructure (master/worker nodes)
-    - Handles IAM roles and policies for service accounts
-    - State management for infrastructure versioning
+    Roles of Terraform, Kubernetes, and Helm:
 
-    **Kubernetes** (Container Orchestration):
-
-    - Schedules and runs containerized microservices
-    - Manages service discovery and internal load balancing
-    - Handles rolling updates and rollbacks
-    - Provides health checks and self-healing
-
-    **Helm** (Kubernetes Package Manager):
-
-    - Templates Kubernetes manifests for different environments
-    - Manages application dependencies (Redis, MySQL proxy)
-    - Simplifies deployment with parameterized values
-    - Tracks release history and enables rollbacks
-
-    Roles of Terraform, Kubernetes, and Helm
-
-
-    ```mermaid
-    graph LR
-    subgraph "Infrastructure Layer"
-    T[Terraform]
-    T --> VPC[VPC/Networks]
-    T --> EC2[EC2 Instances]
-    T --> RDS[RDS MySQL]
-    T --> S3[S3 Buckets]
-    T --> IAM[IAM Roles]
-    end
-
-    subgraph "Orchestration Layer"
-    K[Kubernetes]
-    K --> Pods[Pod Management]
-    K --> Svc[Service Discovery]
-    K --> Scale[Auto-scaling]
-    K --> Health[Health Checks]
-    end
-
-    subgraph "Package Management"
-    H[Helm]
-    H --> Charts[Chart Templates]
-    H --> Values[Environment Configs]
-    H --> Deps[Dependencies]
-    H --> Release[Release Management]
-    end
-
-    T --> K
-    H --> K
-    ```
+    ![helm-k8s-terraform](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/helm-k8s-terraform.png)
 
 - Reading the Phase 1 report template will provide your team with many hints on how to successfully complete this project and not waste many hours. What hints were useful to your team after reading the report template?
 
