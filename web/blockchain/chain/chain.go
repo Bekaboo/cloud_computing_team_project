@@ -306,6 +306,22 @@ func ValidateChain(chain *[]Block, balances *AccountBalances, rsa *RSA) error {
 }
 
 func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
+	// For new transactions that only have the timestamp, recipient and
+	// amount provided, your team will be the sender of those transactions.
+	// You need to fill in the other required fields to make this
+	// transaction valid.
+	for _, tx := range req.NewTx {
+		if tx.Time != "0" && tx.Recv != 0 && tx.Amt != 0 && tx.Send == 0 && tx.Fee == 0 && tx.Hash == "" && tx.Sig == 0 {
+			tx.Send = rsa.E
+			tx.Hash = ComputeTransactionHash(&tx)
+			txHashInt, err := strconv.ParseInt(tx.Hash, 10, 64)
+			if err != nil {
+				return nil, err
+			}
+			tx.Sig = SignTransaction(txHashInt, rsa)
+		}
+	}
+
 	var lastBlock Block
 	if len(req.Chain) == 0 {
 		lastBlock = *GetGenesisBlock()
@@ -313,7 +329,6 @@ func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
 		lastBlock = req.Chain[len(req.Chain)-1]
 	}
 	lastTx := lastBlock.AllTx[len(lastBlock.AllTx)-1]
-
 	lastTxTime, err := strconv.ParseInt(lastTx.Time, 10, 64)
 	if err != nil {
 		return nil, err
