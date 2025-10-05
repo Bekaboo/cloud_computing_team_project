@@ -166,7 +166,9 @@ During the implementation of the team project, you have the chance to explore di
 - What parameters are you going to use to compare the different web frameworks? Provide at least 3 parameters.
 
     First, we will compare the throughput of the service to evaluate framework performance under the same conditions.
+
     Second, we will measure the mean latency, including operations such as database connections, ORM queries, and other potential bottlenecks in the web framework that may require optimization.
+
     Third, we will analyze the 75^th^ and 99^th^ percentile latencies to understand the long-tail performance of the services.
 
 - What are the differences between Application and Network Load Balancers? Describe one other technique that achieves load balancing and request routing. How are you going to compare them in order to decide which one is suitable for your web service?
