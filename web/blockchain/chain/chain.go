@@ -311,7 +311,7 @@ func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
 	// You need to fill in the other required fields to make this
 	// transaction valid.
 	for _, tx := range req.NewTx {
-		if tx.Time != "0" && tx.Recv != 0 && tx.Amt != 0 && tx.Send == 0 && tx.Fee == 0 && tx.Hash == "" && tx.Sig == 0 {
+		if tx.Time != "" && tx.Recv != 0 && tx.Amt != 0 && tx.Send == 0 && tx.Fee == 0 && tx.Hash == "" && tx.Sig == 0 {
 			tx.Send = rsa.E
 			tx.Hash = ComputeTransactionHash(&tx)
 			txHashInt, err := strconv.ParseInt(tx.Hash, 16, 64)
