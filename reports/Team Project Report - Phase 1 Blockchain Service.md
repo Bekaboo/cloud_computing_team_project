@@ -692,31 +692,34 @@ Please provide the commands on how to do the following:
 
 - How do you create a pull request on git?
 
-Use git commit and git push origin BRANCHNAME to commit and push your branch to GitHub. Next, go to the GitHub website, select the branch and select "Contribute," and click on "Open pull request."
+    Use `git commit` and `git push origin BRANCHNAME` to commit and push your branch to GitHub.
+    Next, go to the GitHub website, select the branch and select "Contribute," and click on "Open pull request."
 
 - How do you create a new branch on git?
 
-Use git checkout -b BRANCHNAME to create and switch to a new branch.
+    Use `git checkout -b BRANCHNAME` to create and switch to a new branch.
 
 - How do you merge conflicts on git?
 
-Check out the <<<<< markers automatically added by Git. Edit the file manually to resolve all conflicts, then make a new commit for resolving the conflict. When there are no conflicts, Git is ready for merge.
+    Use `git mergetool`.
+    Check the <<<<< markers automatically added by Git. Edit the file manually to resolve all conflicts, then make a new commit for resolving the conflict.
+    When there are no conflicts, Git is ready for merge.
 
 - What's the difference between a git commit and a git push?
 
-git commit saves your changes locally. git push uploads the commits to the remote repository.
+    `git commit` saves your changes locally. `git push` uploads the commits to the remote repository.
 
 - When should you push and pull? (e.g., when my feature completes, every few days, every day)
 
-Commit and push whenever complete a logical unit of work (like a part of a doc, a feature that works, or code that passed the unit test). In our team, we do not require uploading the code on a timely basis.
+    Commit and push whenever complete a logical unit of work (like a part of a doc, a feature that works, or code that passed the unit test). In our team, we do not require uploading the code on a timely basis.
 
 - What should you look for when conducting a code review?
 
-Check for code correctness, review CI/CD results, and verify that format, naming, documentation, and file structure adhere to the team's coding standards and check for potential vulnerabilities.
+    Check for code correctness, review CI/CD results, and verify that format, naming, documentation, and file structure adhere to the team's coding standards and check for potential vulnerabilities.
 
 - How should you report bugs found in a code review?
 
-Comment directly on the specific line of code in the pull request where the bug exists. Describe the issue and its potential impact, and the circumstances that will trigger the bug.
+    Comment directly on the specific line of code in the pull request where the bug exists. Describe the issue and its potential impact, and the circumstances that will trigger the bug.
 
 
 ## Question 6: Profiling, Debugging, and Performance Optimization
