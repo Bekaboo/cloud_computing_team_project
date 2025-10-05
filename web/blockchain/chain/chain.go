@@ -314,7 +314,7 @@ func Mine(req *Request, balances *AccountBalances, rsa *RSA) (*Block, error) {
 		if tx.Time != "0" && tx.Recv != 0 && tx.Amt != 0 && tx.Send == 0 && tx.Fee == 0 && tx.Hash == "" && tx.Sig == 0 {
 			tx.Send = rsa.E
 			tx.Hash = ComputeTransactionHash(&tx)
-			txHashInt, err := strconv.ParseInt(tx.Hash, 10, 64)
+			txHashInt, err := strconv.ParseInt(tx.Hash, 16, 64)
 			if err != nil {
 				return nil, err
 			}
