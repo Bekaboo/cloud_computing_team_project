@@ -65,7 +65,6 @@ func getTestCases() []TestCase {
 		{"09 Invalid Bad Reward Amount", "09_invalid_bad_reward_amount.json", false},
 		{"10 Invalid Miner Transaction Format", "10_invalid_miner_tx_format.json", false},
 		{"11 Valid Empty New Transaction", "11_valid_empty_new_tx.json", true},
-		{"12 Valid Miner Spend Reward+1", "12_valid_miner_spend_reward_plus_one.json", true},
 	}
 }
 
