@@ -1,5 +1,23 @@
 apiVersion: v2
-name: blockchain
-description: CloudCoin blockchain web service
-version: 0.1.0
-appVersion: "1.0"
+name: blockchain-service
+description: High-performance blockchain validation service for ARM64 architecture
+type: application
+version: 2.0.0
+appVersion: "latest"
+
+# Dependencies (if needed)
+dependencies: []
+
+# Keywords
+keywords:
+  - blockchain
+  - arm64
+  - aws
+  - kubernetes
+
+# Annotations
+annotations:
+  # Supported architectures
+  "artifacthub.io/architectures": |
+    - arm64
+    - amd64

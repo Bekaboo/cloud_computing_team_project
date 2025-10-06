@@ -1,34 +1,154 @@
-blockchain:
-  releaseName: "blockchain"
-  replicaCount: 5
+# Default values file - optimized for ARM64 architecture
+replicaCount: 15  # 5 nodes × 3 pods
 
-  # ECR image path
+image:
   repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain
-  image: 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain
+  pullPolicy: Always
+  # Override image tag, defaults to Chart appVersion
   tag: "latest"
 
-  service:
-    type: NodePort
-    port: 80
-    targetPort: 8080
+# Image pull secrets (if needed)
+imagePullSecrets: []
 
-  resources:
-    # The m family of AWS typically has a CPU:Memory = 1 (vCPU) : 4 (GB)
-    # Therefore, we can allocate each pod 0.5 vCPU and 1 GB of memory, as unused resources would be wasted anyway.
-    requests:
-      cpu: 500m
-      memory: 1024Mi
+# Service account configuration
+serviceAccount:
+  create: false
+  annotations: {}
+  name: ""
 
-    # Allow at most 0.8 vCPU and 2 GB of memory per pod
-    # (best to be divide the resources by 3 pods)
-    limits:
-      cpu: 800m
-      memory: 2048Mi
+# Pod security context
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
 
-  teamName: "NoodleHead"
-  teamAccountId: "549291472022"
+# Container security context
+securityContext:
+  capabilities:
+    drop:
+    - ALL
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
 
-  rsa:
-    n: "1561906343821"
-    e: "1097844002039"
-    d: "343710770439"
+# Service configuration
+service:
+  # Choose service type: ClusterIP (for ALB) or LoadBalancer (for NLB)
+  type: ClusterIP  # Default to ClusterIP with ALB Ingress
+  port: 80
+  targetPort: 8080
+  annotations: {}
+  # If using NLB, uncomment the following
+  # type: LoadBalancer
+  # annotations:
+  #   service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+  #   service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+
+# Ingress configuration (for ALB)
+ingress:
+  enabled: true
+  className: "alb"
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    # Optional: Health check configuration
+    alb.ingress.kubernetes.io/healthcheck-path: /blockchain?cc=eJyLjgUAARUAuQ==
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "10"
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
+  hosts:
+    - host: ""  # Leave empty to use ALB DNS
+      paths:
+        - path: /blockchain
+          pathType: Prefix
+  tls: []
+
+# Resource limits - optimized for ARM architecture
+resources:
+  limits:
+    cpu: 600m
+    memory: 768Mi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+# Autoscaling configuration
+autoscaling:
+  enabled: true
+  minReplicas: 5
+  maxReplicas: 15
+  targetCPUUtilizationPercentage: 75
+  targetMemoryUtilizationPercentage: 80
+
+# Node selector - ensure scheduling to ARM nodes
+nodeSelector:
+  kubernetes.io/arch: arm64
+  kops.k8s.io/instancegroup: nodes-us-east-1a
+
+# Toleration configuration
+tolerations: []
+
+# Affinity configuration - spread deployment for high availability
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+    - weight: 100
+      podAffinityTerm:
+        labelSelector:
+          matchExpressions:
+          - key: app
+            operator: In
+            values:
+            - blockchain
+        topologyKey: kubernetes.io/hostname
+
+# Environment variables
+env:
+  TEAM_NAME: "NoodleHead"
+  TEAM_ACCOUNT_ID: "549291472022"
+  RSA_N: "1561906343821"
+  RSA_E: "1097844002039"
+  RSA_D: "343710770439"
+
+# Health check configuration
+livenessProbe:
+  httpGet:
+    path: /blockchain?cc=eJyLjgUAARUAuQ==
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 5
+  successThreshold: 1
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /blockchain?cc=eJyLjgUAARUAuQ==
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  successThreshold: 1
+  failureThreshold: 3
+
+# Pod Disruption Budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 3
+  # maxUnavailable: 2
+
+# Service monitor (if using Prometheus)
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  path: /metrics
+
+# ConfigMap
+configMap:
+  enabled: false
+  data: {}
+
+# Secrets
+secrets:
+  enabled: false
+  data: {}
