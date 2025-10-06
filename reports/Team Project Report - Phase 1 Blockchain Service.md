@@ -752,7 +752,7 @@ Fill in the form if your team was able to make a 10-minute Blockchain Service su
 | score | 10.9 |
 | submission id | 2845342 |
 | throughput | 12439 |
-| latency | 96.3 |
-| correctness | 35.1 |
+| latency | 35.1 |
+| correctness | 96.3 |
 | error | 0.0 |
 | date/time | 2025-10-05 17:54:36 |
