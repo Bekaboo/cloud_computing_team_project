@@ -1,7 +1,7 @@
 apiVersion: kops.k8s.io/v1alpha2
 kind: Cluster
 metadata:
-  name: cluster.k8s.local
+  name: blockchain.k8s.local
 spec:
   awsLoadBalancerController:
     enabled: true
@@ -290,7 +290,7 @@ spec:
     loadBalancer:
       class: Network
       subnets:
-        - name: us-east-1a
+      - name: us-east-1a
       type: Public
   authorization:
     rbac: {}
@@ -298,40 +298,43 @@ spec:
   # These labels would be applied to the EC2 instances, EBS volumes and
   # API load balancer
   cloudLabels:
-    Project: twitter-phase-1
+    project: twitter-phase-1
+    team: NoodleHead-F25
+    service: blockchain
   cloudProvider: aws
   cloudConfig:
     awsEBSCSIDriver:
       managed: false
+  configBase: s3://kops-state-store-pfgxngue/blockchain.k8s.local
   # etcd is a high-available distributed key-value store that Kubernetes uses
   # to store its cluster data. Here we need to specify volume type to gp2
   etcdClusters:
-    - cpuRequest: 200m
-      etcdMembers:
-        - encryptedVolume: true
-          instanceGroup: master-us-east-1a
-          volumeType: gp2
-          name: a
-      memoryRequest: 100Mi
-      name: main
-    - cpuRequest: 100m
-      etcdMembers:
-        - encryptedVolume: true
-          instanceGroup: master-us-east-1a
-          volumeType: gp2
-          name: a
-      memoryRequest: 100Mi
-      name: events
+  - cpuRequest: 200m
+    etcdMembers:
+    - encryptedVolume: true
+      instanceGroup: master-us-east-1a
+      volumeType: gp2
+      name: a
+    memoryRequest: 100Mi
+    name: main
+  - cpuRequest: 100m
+    etcdMembers:
+    - encryptedVolume: true
+      instanceGroup: master-us-east-1a
+      volumeType: gp2
+      name: a
+    memoryRequest: 100Mi
+    name: events
   iam:
     allowContainerRegistry: true
     legacy: false
   kubelet:
     anonymousAuth: false
   kubernetesApiAccess:
-    - 0.0.0.0/0
+  - 0.0.0.0/0
   kubernetesVersion: 1.30.14
-  masterInternalName: api.internal.cluster.k8s.local
-  masterPublicName: api.cluster.k8s.local
+  masterInternalName: api.internal.blockchain.k8s.local
+  masterPublicName: api.blockchain.k8s.local
   # metrics-server enables us to monitor pod/node resource consumption
   # by using kubectl top pod / kubectl top node
   metricsServer:
@@ -342,19 +345,19 @@ spec:
     amazonvpc: {}
   nonMasqueradeCIDR: 100.64.0.0/10
   sshAccess:
-    - 0.0.0.0/0
+  - 0.0.0.0/0
   # We actually only need one subnet for the cluster to operate
   # but Application Load Balancer requires two subnets to be created
   # so we make another empty subnet here.
   subnets:
-    - cidr: 172.20.32.0/19
-      name: us-east-1a
-      type: Public
-      zone: us-east-1a
-    - cidr: 172.20.64.0/19
-      name: us-east-1b
-      type: Public
-      zone: us-east-1b
+  - cidr: 172.20.32.0/19
+    name: us-east-1a
+    type: Public
+    zone: us-east-1a
+  - cidr: 172.20.64.0/19
+    name: us-east-1b
+    type: Public
+    zone: us-east-1b
   topology:
     dns:
       type: Public

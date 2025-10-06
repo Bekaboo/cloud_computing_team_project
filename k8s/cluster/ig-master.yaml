@@ -2,21 +2,25 @@ apiVersion: kops.k8s.io/v1alpha2
 kind: InstanceGroup
 metadata:
   labels:
-    kops.k8s.io/cluster: cluster.k8s.local
-  name: master-us-east-1a
+    kops.k8s.io/cluster: blockchain.k8s.local
+  name: nodes-us-east-1a
 spec:
-  image: 099720109477/ubuntu/images/hvm-ssd/ubuntu-focal-20.04-arm64-server-20250603
-  # image: 099720109477/ubuntu/images/hvm-ssd/ubuntu-focal-20.04-amd64-server-20250603
-  machineType: m6g.large
-  maxSize: 1
-  minSize: 1
+  # Using ARM architecture for better cost efficiency
+  image: 099720109477/ubuntu/images/hvm-ssd/ubuntu-focal-20.04-arm64-server-*
+  machineType: m6g.large  # ARM architecture instance
+  maxSize: 5
+  minSize: 5
   nodeLabels:
-    kops.k8s.io/instancegroup: master-us-east-1a
-  role: Master
+    kops.k8s.io/instancegroup: nodes-us-east-1a
+  role: Node
   rootVolumeSize: 32
-  rootVolumeType: gp2
+  rootVolumeType: gp2  # Must use gp2
   subnets:
-    - us-east-1a
+  - us-east-1a
+  cloudLabels:
+    project: twitter-phase-1  # Required label
+    team: NoodleHead-F25
+    service: blockchain
   instanceMetadata:
     httpPutResponseHopLimit: 2
     httpTokens: required
