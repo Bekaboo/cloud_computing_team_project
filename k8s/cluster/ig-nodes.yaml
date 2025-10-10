@@ -3,16 +3,16 @@ kind: InstanceGroup
 metadata:
   labels:
     kops.k8s.io/cluster: blockchain.k8s.local
-  name: master-us-east-1a
+  name: nodes-us-east-1a
 spec:
-  # Using x86 architecture
-  image: 099720109477/ubuntu/images/hvm-ssd/ubuntu-focal-20.04-amd64-server-*
-  machineType: m5.large  # Meets constraints
-  maxSize: 1
-  minSize: 1
+  # Using ARM architecture for better performance and cost
+  image: 099720109477/ubuntu/images/hvm-ssd/ubuntu-focal-20.04-arm64-server-*
+  machineType: m6g.large  # ARM architecture - 2 vCPU, 8GB RAM, best performance
+  maxSize: 7
+  minSize: 7
   nodeLabels:
-    kops.k8s.io/instancegroup: master-us-east-1a
-  role: Master
+    kops.k8s.io/instancegroup: nodes-us-east-1a
+  role: Node
   rootVolumeSize: 32
   rootVolumeType: gp2  # Must use gp2
   subnets:
