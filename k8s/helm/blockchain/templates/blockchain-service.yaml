@@ -5,8 +5,8 @@ metadata:
   labels:
     app: blockchain
 spec:
-  # 5 nodes × 3 pods = 15 replicas for high performance
-  replicas: 15
+  # 6 nodes × 5 pods = 30 replicas for m6g.large ARM optimized throughput
+  replicas: 30
   selector:
     matchLabels:
       app: blockchain
@@ -36,13 +36,13 @@ spec:
           value: "1097844002039"
         - name: RSA_D
           value: "343710770439"
-        # Resource limits and requests
+        # Resource limits and requests - optimized for ARM architecture
         resources:
           requests:
-            cpu: "500m"
-            memory: "512Mi"
+            cpu: "300m"
+            memory: "384Mi"
           limits:
-            cpu: "600m"
+            cpu: "800m"
             memory: "768Mi"
         # Readiness probe
         readinessProbe:
@@ -85,18 +85,18 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: blockchain
-  minReplicas: 5
-  maxReplicas: 15
+  minReplicas: 30
+  maxReplicas: 42
   metrics:
   - type: Resource
     resource:
       name: cpu
       target:
         type: Utilization
-        averageUtilization: 75
+        averageUtilization: 70
   - type: Resource
     resource:
       name: memory
       target:
         type: Utilization
-        averageUtilization: 80
+        averageUtilization: 75
