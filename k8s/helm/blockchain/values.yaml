@@ -1,5 +1,5 @@
 # Default values file - optimized for m6g.large ARM architecture
-replicaCount: 30  # 6 nodes × 5 pods (ARM optimized for 40000+ throughput)
+replicaCount: 35  # 7 nodes × 6 pods (ARM optimized for 40000+ throughput)
 
 image:
   repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain
@@ -66,16 +66,16 @@ ingress:
 # Resource limits - optimized for ARM architecture
 resources:
   limits:
-    cpu: 800m
-    memory: 768Mi
+    cpu: 280m
+    memory: 200Mi
   requests:
-    cpu: 300m
+    cpu: 500m
     memory: 384Mi
 
 # Autoscaling configuration
 autoscaling:
   enabled: true
-  minReplicas: 30
+  minReplicas: 35
   maxReplicas: 42  # 6 nodes × 7 pods max
   targetCPUUtilizationPercentage: 70  # Balanced scaling
   targetMemoryUtilizationPercentage: 75
