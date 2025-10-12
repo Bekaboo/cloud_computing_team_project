@@ -104,6 +104,8 @@ func httpBlockChainReqHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	updatedReq.NewTx = nil
+	updatedReq.NewTarget = ""
 
 	responseJSON, err := json.Marshal(updatedReq)
 	if err != nil {
