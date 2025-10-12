@@ -15,7 +15,7 @@ metadata:
     # Performance optimization
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
 spec:
-  ingressClassName: alb 
+  ingressClassName: alb
   rules:
     - http:
         paths:
