@@ -5,6 +5,7 @@ metadata:
   annotations:
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/tags: project=twitter-phase-1,team=NoodleHead,service=blockchain
     # Health check configuration
     alb.ingress.kubernetes.io/healthcheck-path: /blockchain?cc=eJyLjgUAARUAuQ==
     alb.ingress.kubernetes.io/healthcheck-interval-seconds: "10"

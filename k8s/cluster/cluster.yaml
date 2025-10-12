@@ -7,7 +7,7 @@ spec:
     enabled: true
   certManager:
     enabled: true
-  # sshKeyName: sshKeyNameWithoutPemExtension
+  sshKeyName: noodlehead-phase1
   additionalPolicies:
     # These policies allow the AWS Load Balancer Controller to provision ELB
     # and allow the storage driver to provision volumes from snapshots
@@ -299,7 +299,7 @@ spec:
   # API load balancer
   cloudLabels:
     project: twitter-phase-1
-    team: NoodleHead-F25
+    team: NoodleHead
     service: blockchain
   cloudProvider: aws
   cloudConfig:

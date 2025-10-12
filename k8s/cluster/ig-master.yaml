@@ -19,7 +19,7 @@ spec:
   - us-east-1a
   cloudLabels:
     project: twitter-phase-1  # Required label
-    team: NoodleHead-F25
+    team: NoodleHead
     service: blockchain
   instanceMetadata:
     httpPutResponseHopLimit: 2
