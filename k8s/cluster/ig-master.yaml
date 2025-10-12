@@ -7,7 +7,7 @@ metadata:
 spec:
   # Using ARM architecture for better performance and cost
   image: 099720109477/ubuntu/images/hvm-ssd/ubuntu-focal-20.04-arm64-server-*
-  machineType: m6g.medium # ARM architecture - best performance
+  machineType: m6g.large # ARM architecture - best performance
   maxSize: 1
   minSize: 1
   nodeLabels:
