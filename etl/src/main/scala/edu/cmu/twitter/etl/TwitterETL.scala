@@ -183,10 +183,6 @@ object TwitterETL {
                 col("in_reply_to_user_id").isNotNull
         )
 
-        // Check if entities column exists
-        val hasEntities = replies.columns.contains("entities")
-        val hashtagsCol = if (hasEntities) col("entities.hashtags") else lit(null)
-
         replies.select(
             col("tweet_id"),
             col("user_id").as("from_user"),
@@ -198,7 +194,6 @@ object TwitterETL {
                 .as("to_user"),
             col("text"),
             col("timestamp"),
-            hashtagsCol.as("hashtags"),
             col("user.screen_name"),
             col("user.description"),
             lit("reply").as("contact_type")
@@ -212,10 +207,6 @@ object TwitterETL {
     def extractRetweets(tweets: DataFrame): DataFrame = {
         val retweets = tweets.filter(col("retweeted_status").isNotNull)
 
-        // Check if entities column exists
-        val hasEntities = retweets.columns.contains("entities")
-        val hashtagsCol = if (hasEntities) col("entities.hashtags") else lit(null)
-
         retweets.select(
             col("tweet_id"),
             col("user_id").as("from_user"),
@@ -228,7 +219,6 @@ object TwitterETL {
                 .as("to_user"),
             col("text"),
             col("timestamp"),
-            hashtagsCol.as("hashtags"),
             col("user.screen_name"),
             col("user.description"),
             lit("retweet").as("contact_type")
@@ -294,7 +284,9 @@ object TwitterETL {
    * same_tag_count = sum of (count of hashtag in user1's tweets + count of hashtag in user2's tweets) for all common hashtags
    * If same_tag_count > 10: hashtag_score = 1 + log(1 + same_tag_count - 10)
    * Else: hashtag_score = 1
-   * For self-pairs: hashtag_score = 1
+   *
+   * Only outputs pairs with score > 1.0 to reduce data size
+   * Web service should assume missing pairs have score = 1.0
    */
     def calculateHashtagScores(tweets: DataFrame, excludedHashtags: Set[String]): DataFrame = {
         import tweets.sparkSession.implicits._
@@ -370,15 +362,9 @@ object TwitterETL {
                 )
             )
 
-        // Add self-pairs with score of 1
-        val allUsers = tweets.select(col("user_id")).distinct()
-        val selfPairs = allUsers.select(
-            col("user_id").as("from_user"),
-            col("user_id").as("to_user"),
-            lit(1.0).as("hashtag_score")
-        )
-
-        bidirectional.union(selfPairs)
+        // Filter out scores of 1.0 to reduce output size
+        // Web service can assume missing pairs have score = 1.0
+        bidirectional.filter(col("hashtag_score") > 1.0)
     }
 
     /**
