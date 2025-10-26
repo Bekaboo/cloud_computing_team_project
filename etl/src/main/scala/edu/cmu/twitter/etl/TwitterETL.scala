@@ -107,7 +107,7 @@ object TwitterETL {
         println("Getting latest user information...")
 
         // Get latest user information
-        val latestUserInfo = getLatestUserInfo(validContacts)
+        val latestUserInfo = getLatestUserInfo(finalTweets)
 
         // Save contacts data
         println(s"Saving contacts to: ${OUTPUT_PATH}contacts")
@@ -331,25 +331,48 @@ object TwitterETL {
 
     /** Get the latest screen_name and description for each user based on the most recent timestamp
       */
-    def getLatestUserInfo(contacts: DataFrame): DataFrame = {
-        // Window specification to get the latest record for each user
-        val windowSpec = Window
-            .partitionBy("from_user")
-            .orderBy(col("timestamp").desc)
+    def getLatestUserInfo(tweets: DataFrame): DataFrame = {
+        // Extract user info from t.user (tweet senders)
+        val senderInfo = tweets.select(
+            col("user_id"),
+            coalesce(col("user.screen_name"), lit("")).as("screen_name"),
+            coalesce(col("user.description"), lit("")).as("description"),
+            col("timestamp"),
+            col("tweet_id")
+        )
 
-        // Add rank column and filter to get only the latest record
-        val withRank = contacts
+        // Extract user info from t.retweeted_status.user (original posters in retweets)
+        // Use t.created_at (already stored as timestamp) not t.retweeted_status.created_at
+        val retweetedUserInfo = tweets
+            .filter(col("retweeted_status.user").isNotNull)
             .select(
-                col("from_user"),
-                col("screen_name"),
-                col("description"),
-                col("timestamp")
+                when(
+                    col("retweeted_status.user.id_str").isNotNull &&
+                    col("retweeted_status.user.id_str") =!= "",
+                    col("retweeted_status.user.id_str")
+                )
+                    .otherwise(col("retweeted_status.user.id").cast("string"))
+                    .as("user_id"),
+                coalesce(col("retweeted_status.user.screen_name"), lit("")).as("screen_name"),
+                coalesce(col("retweeted_status.user.description"), lit("")).as("description"),
+                col("timestamp"),  // Use outer tweet's timestamp
+                col("tweet_id")
             )
-            .withColumn("rank", row_number().over(windowSpec))
 
-        // Return only the latest information for each user
+        // Union both sources of user information
+        val allUserInfo = senderInfo.union(retweetedUserInfo)
+
+        // Window specification: partition by user_id, order by timestamp desc, then tweet_id desc
+        val windowSpec = Window
+            .partitionBy("user_id")
+            .orderBy(col("timestamp").desc, col("tweet_id").cast("long").desc)
+
+        // Get the latest information for each user
+        val withRank = allUserInfo.withColumn("rank", row_number().over(windowSpec))
+
+        // Return only the latest information
         withRank
             .filter(col("rank") === 1)
-            .select("from_user", "screen_name", "description")
+            .select("user_id", "screen_name", "description")
     }
 }
