@@ -67,6 +67,11 @@ var (
 )
 
 // Encode encodes a message into a QR code hex string
+//  1. Generate payload (data encoding)
+//  2. Fill QR code skeleton
+//  3. Zigzag fill payload to QR code
+//  4. Logistic map
+//  5. Convert QR code matrix to hex string
 func Encode(message string) (string, error) {
 	msgLen := len(message)
 	var size int
