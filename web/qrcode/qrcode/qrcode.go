@@ -89,8 +89,7 @@ func Encode(message string) (string, error) {
 	}
 
 	fillStructuralPatterns(qrCodeMatrix, size)
-	payload := generatePayload(message)
-	fillPayload(qrCodeMatrix, payload, size)
+	fillPayload(qrCodeMatrix, generatePayload(message), size)
 	applyLogisticMap(qrCodeMatrix, size)
 
 	return matrixToHex(qrCodeMatrix, size), nil
