@@ -33,6 +33,11 @@ object TwitterETL {
 
     val INPUT_PATH = "gs://cmuccpublicdatasets/twitter/dataset/"
     val OUTPUT_PATH = "gs://noodlehead-twitter/full-output/"
+    // UDF to convert hashtag array to comma-separated lowercase string
+    val hashtagsToString = udf((hashtags: Seq[String]) => {
+        if (hashtags == null || hashtags.isEmpty) ""
+        else hashtags.map(_.toLowerCase(Locale.ENGLISH)).mkString(", ")
+    })
 
     def main(args: Array[String]): Unit = {
         // Create Spark session
@@ -199,6 +204,7 @@ object TwitterETL {
             col("timestamp"),
             col("user.screen_name"),
             col("user.description"),
+            hashtagsToString(col("entities.hashtags.text")).as("hashtags"),
             lit("reply").as("contact_type")
         )
     }
@@ -222,6 +228,7 @@ object TwitterETL {
             col("timestamp"),
             col("user.screen_name"),
             col("user.description"),
+            hashtagsToString(col("retweeted_status.entities.hashtags.text")).as("hashtags"),
             lit("retweet").as("contact_type")
         )
     }
