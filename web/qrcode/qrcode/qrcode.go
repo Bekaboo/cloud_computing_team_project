@@ -182,14 +182,13 @@ func generatePayload(message string) []byte {
 	msgLen := len(message)
 	payload := []byte{byte(msgLen)}
 
-	for i := range msgLen {
-		char := message[i]
-		payload = append(payload, char)
+	for _, rune := range message {
+		payload = append(payload, byte(rune))
 
 		// Calculate checksum (XOR of bits)
 		checksum := 0
 		for b := range bitsPerByte {
-			checksum ^= int((char >> b) & 1)
+			checksum ^= int((rune >> b) & 1)
 		}
 		payload = append(payload, byte(checksum))
 	}

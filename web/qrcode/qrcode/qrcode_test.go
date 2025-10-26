@@ -108,62 +108,47 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 
 func TestGeneratePayload(t *testing.T) {
 	tests := []struct {
-		name      string
-		input     string
-		wantLen   int
-		firstByte byte
+		name     string
+		input    string
+		expected []byte
 	}{
 		{
-			name:      "Single character",
-			input:     "A",
-			wantLen:   3, // length(1) + char(1) + checksum(1)
-			firstByte: 1,
-		},
-		{
-			name:      "Test string",
-			input:     "Test",
-			wantLen:   9, // length(1) + 4*(char + checksum)
-			firstByte: 4,
-		},
-		{
-			name:      "CC Team",
-			input:     "CC Team",
-			wantLen:   15, // length(1) + 7*(char + checksum)
-			firstByte: 7,
+			name:  "Test example",
+			input: "Test",
+			expected: []byte{
+				0b100,
+				0b1010100,
+				0b1,
+				0b1100101,
+				0b0,
+				0b1110011,
+				0b1,
+				0b1110100,
+				0b0,
+			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			payload := generatePayload(tt.input)
-
-			if len(payload) != tt.wantLen {
-				t.Errorf("Expected payload length %d, got %d", tt.wantLen, len(payload))
+			result := generatePayload(tt.input)
+			lenResult := len(result)
+			lenExpected := len(tt.expected)
+			if lenResult != lenExpected {
+				t.Errorf(
+					"Expected len(result) = %d, got %d",
+					lenExpected,
+					lenResult,
+				)
 			}
-
-			if payload[0] != tt.firstByte {
-				t.Errorf("Expected first byte (length) %d, got %d", tt.firstByte, payload[0])
-			}
-
-			// Verify structure: length, then pairs of (char, checksum)
-			for i := 0; i < len(tt.input); i++ {
-				charByte := payload[1+i*2]
-				checksumByte := payload[2+i*2]
-
-				if charByte != tt.input[i] {
-					t.Errorf("Character at index %d: expected %c (%d), got %d",
-						i, tt.input[i], tt.input[i], charByte)
-				}
-
-				// Verify checksum is XOR of bits
-				expectedChecksum := 0
-				for b := range 8 {
-					expectedChecksum ^= int((charByte >> b) & 1)
-				}
-
-				if int(checksumByte) != expectedChecksum {
-					t.Errorf("Checksum at index %d: expected %d, got %d",
-						i, expectedChecksum, checksumByte)
+			for i := range lenResult {
+				if result[i] != tt.expected[i] {
+					t.Errorf(
+						"Byte mismatch at index %d: expected %d, got %d",
+						i,
+						tt.expected[i],
+						result[i],
+					)
 				}
 			}
 		})
