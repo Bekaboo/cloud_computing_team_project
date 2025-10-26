@@ -15,7 +15,10 @@ import org.apache.spark.sql.functions.{
     log,
     explode,
     row_number,
-    udf
+    udf,
+    collect_list,
+    struct,
+    concat_ws
 }
 import org.apache.spark.sql.expressions.Window
 import java.util.Locale
@@ -47,6 +50,9 @@ object TwitterETL {
     def runETL(spark: SparkSession): Unit = {
         import spark.implicits._
 
+        // Set checkpoint directory for fault tolerance and lineage truncation
+        spark.sparkContext.setCheckpointDir(OUTPUT_PATH + "checkpoints/")
+
         println(s"Reading data from: $INPUT_PATH")
 
         // Read raw JSON data, dropping malformed records
@@ -63,14 +69,15 @@ object TwitterETL {
         // Normalize tweet data
         val normalizedTweets = normalizeTweets(filteredTweets)
         val dedupedTweets = normalizedTweets.dropDuplicates("tweet_id")
-        println(s"After deduplication: ${dedupedTweets.count()}")
+        val finalTweets = dedupedTweets.checkpoint()
+        println(s"After deduplication: ${finalTweets.count()}")
 
         // Extract reply contacts
-        val replies = extractReplies(dedupedTweets)
+        val replies = extractReplies(finalTweets)
         println(s"Total reply contacts: ${replies.count()}")
 
         // Extract retweet contacts
-        val retweets = extractRetweets(dedupedTweets)
+        val retweets = extractRetweets(finalTweets)
         println(s"Total retweet contacts: ${retweets.count()}")
 
         // Union all contacts
@@ -89,13 +96,13 @@ object TwitterETL {
         // Calculate interaction scores
         val interactionScores = calculateInteractionScores(validContacts)
 
-        println("Calculating hashtag scores...")
+        println("Aggregating user hashtags...")
 
         // Load excluded hashtags
         val excludedHashtags = loadExcludedHashtags(spark)
 
-        // Calculate hashtag scores
-        val hashtagScores = calculateHashtagScores(dedupedTweets, excludedHashtags)
+        // Aggregate hashtags per user
+        val userHashtags = aggregateUserHashtags(finalTweets, excludedHashtags)
 
         println("Getting latest user information...")
 
@@ -110,9 +117,9 @@ object TwitterETL {
         println(s"Saving interaction scores to: ${OUTPUT_PATH}interaction_scores")
         interactionScores.write.mode(SaveMode.Overwrite).parquet(OUTPUT_PATH + "interaction_scores")
 
-        // Save hashtag scores
-        println(s"Saving hashtag scores to: ${OUTPUT_PATH}hashtag_scores")
-        hashtagScores.write.mode(SaveMode.Overwrite).parquet(OUTPUT_PATH + "hashtag_scores")
+        // Save user hashtags
+        println(s"Saving user hashtags to: ${OUTPUT_PATH}user_hashtags")
+        userHashtags.write.mode(SaveMode.Overwrite).parquet(OUTPUT_PATH + "user_hashtags")
 
         // Save latest user info
         println(s"Saving user info to: ${OUTPUT_PATH}user_info")
@@ -121,9 +128,8 @@ object TwitterETL {
         println("ETL pipeline completed successfully!")
     }
 
-    /**
-   * Filter out malformed tweets based on specification requirements
-   */
+    /** Filter out malformed tweets based on specification requirements
+      */
     def filterMalformedTweets(tweets: DataFrame): DataFrame = {
         val allowed = Seq("ar", "en", "fr", "in", "pt", "es", "tr", "ja")
 
@@ -143,10 +149,9 @@ object TwitterETL {
         )
     }
 
-    /**
-   * Normalize tweet data by creating standardized tweet_id and user_id columns
-   * and parsing timestamps
-   */
+    /** Normalize tweet data by creating standardized tweet_id and user_id columns and parsing
+      * timestamps
+      */
     def normalizeTweets(tweets: DataFrame): DataFrame = {
         // Create normalized tweet_id (prefer id_str over id)
         val withTweetId = tweets.withColumn(
@@ -173,10 +178,8 @@ object TwitterETL {
         withTimestamp.filter(col("timestamp").isNotNull)
     }
 
-    /**
-   * Extract reply contacts from tweets
-   * A reply is when a tweet has in_reply_to_user_id set
-   */
+    /** Extract reply contacts from tweets A reply is when a tweet has in_reply_to_user_id set
+      */
     def extractReplies(tweets: DataFrame): DataFrame = {
         val replies = tweets.filter(
             col("in_reply_to_user_id_str").isNotNull ||
@@ -200,10 +203,8 @@ object TwitterETL {
         )
     }
 
-    /**
-   * Extract retweet contacts from tweets
-   * A retweet is when a tweet has retweeted_status set
-   */
+    /** Extract retweet contacts from tweets A retweet is when a tweet has retweeted_status set
+      */
     def extractRetweets(tweets: DataFrame): DataFrame = {
         val retweets = tweets.filter(col("retweeted_status").isNotNull)
 
@@ -225,10 +226,8 @@ object TwitterETL {
         )
     }
 
-    /**
-   * Calculate interaction score between users
-   * Score = log(1 + 2 * reply_count + retweet_count)
-   */
+    /** Calculate interaction score between users Score = log(1 + 2 * reply_count + retweet_count)
+      */
     def calculateInteractionScores(contacts: DataFrame): DataFrame = {
         // Count interactions by type
         val interactionCounts = contacts
@@ -257,9 +256,8 @@ object TwitterETL {
         scores.select("from_user", "to_user", "interaction_score")
     }
 
-    /**
-   * Load excluded hashtags from resources file
-   */
+    /** Load excluded hashtags from resources file
+      */
     def loadExcludedHashtags(spark: SparkSession): Set[String] = {
         import spark.implicits._
         try {
@@ -278,99 +276,61 @@ object TwitterETL {
         }
     }
 
-    /**
-   * Calculate hashtag score between users
-   * Based on frequency of same hashtags (case insensitive), excluding popular hashtags
-   * same_tag_count = sum of (count of hashtag in user1's tweets + count of hashtag in user2's tweets) for all common hashtags
-   * If same_tag_count > 10: hashtag_score = 1 + log(1 + same_tag_count - 10)
-   * Else: hashtag_score = 1
-   *
-   * Only outputs pairs with score > 1.0 to reduce data size
-   * Web service should assume missing pairs have score = 1.0
-   */
-    def calculateHashtagScores(tweets: DataFrame, excludedHashtags: Set[String]): DataFrame = {
+    /** Aggregate hashtags per user with counts Output format: user_id | hashtags (e.g.,
+      * "aws=3,azure=2") Note: Hashtags are case insensitive, so Cloud, cloud, CLOUD are all counted
+      * as "cloud"
+      */
+    def aggregateUserHashtags(tweets: DataFrame, excludedHashtags: Set[String]): DataFrame = {
         import tweets.sparkSession.implicits._
 
+        val spark = tweets.sparkSession
+
         // Broadcast the excluded hashtags for efficient lookup
-        val excludedHashtagsBroadcast = tweets.sparkSession.sparkContext.broadcast(excludedHashtags)
+        val excludedHashtagsBroadcast = spark.sparkContext.broadcast(excludedHashtags)
 
-        // UDF to normalize hashtag text (lowercase)
-        val normalizeHashtag = udf((tag: String) => {
-            if (tag == null) null
-            else tag.toLowerCase(Locale.ENGLISH)
-        })
-
-        // UDF to check if hashtag should be excluded
+        // UDF to check if hashtag should be excluded (case-insensitive check)
         val isExcluded = udf((tag: String) => {
             if (tag == null) true
             else excludedHashtagsBroadcast.value.contains(tag.toLowerCase(Locale.ENGLISH))
         })
 
-        // Extract all hashtags for each user and count occurrences
+        // UDF to convert to lowercase using Locale.ENGLISH
+        val toLowerEnglish = udf((s: String) => {
+            if (s == null) null
+            else s.toLowerCase(Locale.ENGLISH)
+        })
+
+        // Step 1: Extract hashtags per user and normalize to lowercase for case-insensitive aggregation
         val userHashtagCounts = tweets
             .filter(col("entities.hashtags").isNotNull && size(col("entities.hashtags")) > 0)
             .select(
                 col("user_id"),
-                // one tweet has multiple hashtags.
-                // explode() splits it into multiple lines, with one hashtag per line.
-                explode(col("entities.hashtags.text")).as("hashtag")
+                explode(col("entities.hashtags.text")).as("hashtag_original")
             )
-            .filter(col("hashtag").isNotNull && col("hashtag") =!= "")
-            .withColumn("hashtag_normalized", normalizeHashtag(col("hashtag")))
-            .filter(!isExcluded(col("hashtag")))
-            .groupBy("user_id", "hashtag_normalized")
-            .agg(count("*").as("hashtag_count"))
-            .select(
-                col("user_id"),
-                col("hashtag_normalized").as("hashtag"),
-                col("hashtag_count")
-            )
+            .filter(col("hashtag_original").isNotNull && col("hashtag_original") =!= "")
+            .filter(!isExcluded(col("hashtag_original")))
+            .withColumn("hashtag", toLowerEnglish(col("hashtag_original")))
+            .groupBy("user_id", "hashtag")
+            .agg(count("*").as("count"))
 
-        // Self-join to find user pairs with common hashtags
-        // For each common hashtag, add the counts from both users
-        val userPairs = userHashtagCounts
-            .as("u1")
-            .join(
-                userHashtagCounts.as("u2"),
-                col("u1.hashtag") === col("u2.hashtag") && col("u1.user_id") < col("u2.user_id")
-            )
-            .withColumn("combined_count", col("u1.hashtag_count") + col("u2.hashtag_count"))
-            .groupBy(col("u1.user_id").as("user1"), col("u2.user_id").as("user2"))
-            .agg(sum("combined_count").as("same_tag_count"))
+        println(s"Total user-hashtag pairs: ${userHashtagCounts.count()}")
 
-        // Calculate hashtag score
-        val scores = userPairs.withColumn(
-            "hashtag_score",
-            when(
-                col("same_tag_count") > 10,
-                lit(1.0) + log(lit(1.0) + col("same_tag_count") - lit(10.0))
-            ).otherwise(lit(1.0))
+        // Step 2: Format hashtags as "hashtag=count" and aggregate per user
+        val formattedHashtags = userHashtagCounts
+            .withColumn("hashtag_with_count", concat_ws("=", col("hashtag"), col("count")))
+            .groupBy("user_id")
+            .agg(concat_ws(", ", collect_list(col("hashtag_with_count"))).as("hashtags"))
+
+        println(s"Total users with hashtags: ${formattedHashtags.count()}")
+
+        formattedHashtags.select(
+            col("user_id"),
+            col("hashtags")
         )
-
-        // Create bidirectional pairs
-        val bidirectional = scores
-            .select(
-                col("user1").as("from_user"),
-                col("user2").as("to_user"),
-                col("hashtag_score")
-            )
-            .union(
-                scores.select(
-                    col("user2").as("from_user"),
-                    col("user1").as("to_user"),
-                    col("hashtag_score")
-                )
-            )
-
-        // Filter out scores of 1.0 to reduce output size
-        // Web service can assume missing pairs have score = 1.0
-        bidirectional.filter(col("hashtag_score") > 1.0)
     }
 
-    /**
-   * Get the latest screen_name and description for each user
-   * based on the most recent timestamp
-   */
+    /** Get the latest screen_name and description for each user based on the most recent timestamp
+      */
     def getLatestUserInfo(contacts: DataFrame): DataFrame = {
         // Window specification to get the latest record for each user
         val windowSpec = Window
