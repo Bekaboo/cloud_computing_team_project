@@ -34,12 +34,9 @@ const (
 	positionPatternInnerSize   = 7 // 7x7 actual pattern
 	positionPatternCenterSize  = 3 // 3x3 center
 	positionPatternCenterStart = 2 // Start position of center
-	alignmentPatternRadius     = 2 // 5x5 alignment pattern (radius of 2 from center)
 
 	timingPatternIndex = 6
 
-	v2AlignmentPatternCenterCol = 18
-	v2AlignmentPatternCenterRow = 18
 	v2AlignmentPatternMaxCol    = 20
 	v2AlignmentPatternMaxRow    = 20
 	v2AlignmentPatternMinCol    = 16
@@ -61,6 +58,58 @@ const (
 	payloadBytesPerChar = 2
 )
 
+var v1Matrix = [][]int{
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+}
+
+var v2Matrix = [][]int{
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+}
+
 var (
 	// Padding pattern: 11101100 00010001 (repeated)
 	paddingPattern = []int{1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1}
@@ -75,11 +124,14 @@ var (
 func Encode(message string) (string, error) {
 	msgLen := len(message)
 	var size int
+	var qrCodeMatrix [][]int
 
 	if msgLen <= maxV1MessageLength {
 		size = v1Size
+		qrCodeMatrix = deepCopy(v1Matrix)
 	} else if msgLen <= maxV2MessageLength {
 		size = v2Size
+		qrCodeMatrix = deepCopy(v2Matrix)
 	} else {
 		return "", fmt.Errorf(
 			"message too long: %d characters (max %d)",
@@ -88,12 +140,6 @@ func Encode(message string) (string, error) {
 		)
 	}
 
-	qrCodeMatrix := make([][]int, size)
-	for i := range qrCodeMatrix {
-		qrCodeMatrix[i] = make([]int, size)
-	}
-
-	fillStructuralPatterns(qrCodeMatrix, size)
 	fillPayload(qrCodeMatrix, generatePayload(message), size)
 	applyLogisticMap(qrCodeMatrix, size)
 
@@ -120,68 +166,15 @@ func Decode(hexData string) (string, error) {
 	return message, nil
 }
 
-// fillStructuralPatterns fills position detection, timing, and alignment patterns
-func fillStructuralPatterns(matrix [][]int, size int) {
-	// Position detection patterns (8x8 blocks at three corners)
-	fillPositionPattern(matrix, 0, 0)
-	fillPositionPattern(matrix, 0, size-positionPatternSize)
-	fillPositionPattern(matrix, size-positionPatternSize, 0)
-
-	// Timing patterns (row 6 and column 6)
-	for i := positionPatternSize; i < size-positionPatternSize; i++ {
-		matrix[timingPatternIndex][i] = i % 2
-		matrix[i][timingPatternIndex] = i % 2
+// deepCopy deep-copies double-nested int array from src and return a new
+// nested array
+func deepCopy(src [][]int) [][]int {
+	dst := make([][]int, len(src))
+	for i := range src {
+		dst[i] = make([]int, len(src[i]))
+		copy(dst[i], src[i])
 	}
-
-	// Alignment pattern for version 2
-	if size == v2Size {
-		fillAlignmentPattern(
-			matrix,
-			v2AlignmentPatternCenterRow,
-			v2AlignmentPatternCenterCol,
-		)
-	}
-}
-
-// fillPositionPattern fills a 7x7 position detection pattern with 8x8 separator
-func fillPositionPattern(matrix [][]int, row, col int) {
-	// 8x8 white border (separator)
-	for i := range positionPatternSize {
-		for j := range positionPatternSize {
-			matrix[row+i][col+j] = 0
-		}
-	}
-
-	// 7x7 black outer border
-	for i := range positionPatternInnerSize {
-		matrix[row+i][col] = 1
-		matrix[row+i][col+positionPatternInnerSize-1] = 1
-		matrix[row][col+i] = 1
-		matrix[row+positionPatternInnerSize-1][col+i] = 1
-	}
-
-	// 3x3 black center
-	for i := positionPatternCenterStart; i < positionPatternCenterStart+positionPatternCenterSize; i++ {
-		for j := positionPatternCenterStart; j < positionPatternCenterStart+positionPatternCenterSize; j++ {
-			matrix[row+i][col+j] = 1
-		}
-	}
-}
-
-// fillAlignmentPattern fills a 5x5 alignment pattern
-func fillAlignmentPattern(matrix [][]int, centerRow, centerCol int) {
-	for i := -alignmentPatternRadius; i <= alignmentPatternRadius; i++ {
-		for j := -alignmentPatternRadius; j <= alignmentPatternRadius; j++ {
-			if i == 0 && j == 0 {
-				matrix[centerRow+i][centerCol+j] = 1
-			} else if i == -alignmentPatternRadius || i == alignmentPatternRadius ||
-				j == -alignmentPatternRadius || j == alignmentPatternRadius {
-				matrix[centerRow+i][centerCol+j] = 1
-			} else {
-				matrix[centerRow+i][centerCol+j] = 0
-			}
-		}
-	}
+	return dst
 }
 
 // generatePayload creates the payload array with length, message, and error correction
