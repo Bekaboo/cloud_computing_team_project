@@ -30,12 +30,7 @@ const (
 	// version 1 or version 2)
 	decodeInputMatrixSize = 32
 
-	positionPatternSize        = 8 // 8x8 including separator
-	positionPatternInnerSize   = 7 // 7x7 actual pattern
-	positionPatternCenterSize  = 3 // 3x3 center
-	positionPatternCenterStart = 2 // Start position of center
-
-	timingPatternIndex = 6
+	positionPatternSize = 8 // 8x8 including separator
 
 	logisticMapInitialX = 0.1
 	logisticMapR        = 4.0
@@ -106,13 +101,6 @@ var v2Matrix = [][]int{
 	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
 }
 
-type qrCodeMatrixVersion int
-
-const (
-	v1 qrCodeMatrixVersion = iota
-	v2
-)
-
 var (
 	// Padding pattern: 11101100 00010001 (repeated)
 	paddingPattern = []int{1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1}
@@ -142,7 +130,6 @@ func Encode(message string) (string, error) {
 	}
 
 	fillPayload(qrCodeMatrix, generatePayload(message))
-	showMatrix(qrCodeMatrix) // DEBUG
 	logisticMap(qrCodeMatrix)
 
 	return matrixToHex(qrCodeMatrix), nil
@@ -171,13 +158,6 @@ func Decode(hexData string) (string, error) {
 	message := decodePayload(payload)
 
 	return message, nil
-}
-
-// Show prints the QR code matrix for debugging purposes
-func showMatrix(matrix [][]int) {
-	for row := range matrix {
-		fmt.Printf("%v\n", matrix[row])
-	}
 }
 
 // deepCopy deep-copies double-nested int array from src and return a new
@@ -559,31 +539,6 @@ func isValidQR(matrix [][]int) bool {
 		for col := range size {
 			// Skip payload area (>= 0)
 			if skeletonMatrix[row][col] >= 0 && skeletonMatrix[row][col] != matrix[row][col] {
-				return false
-			}
-		}
-	}
-
-	return true
-}
-
-// checkPositionPattern verifies position detection pattern
-// TODO: rewrite checks to compare directly with template matrix
-func checkPositionPattern(matrix [][]int, row, col int) bool {
-	// Check 7x7 outer border is black
-	for i := range positionPatternInnerSize {
-		if matrix[row+i][col] != 1 || matrix[row+i][col+positionPatternInnerSize-1] != 1 {
-			return false
-		}
-		if matrix[row][col+i] != 1 || matrix[row+positionPatternInnerSize-1][col+i] != 1 {
-			return false
-		}
-	}
-
-	// Check 3x3 center is black
-	for i := positionPatternCenterStart; i < positionPatternCenterStart+positionPatternCenterSize; i++ {
-		for j := positionPatternCenterStart; j < positionPatternCenterStart+positionPatternCenterSize; j++ {
-			if matrix[row+i][col+j] != 1 {
 				return false
 			}
 		}
