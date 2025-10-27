@@ -358,8 +358,7 @@ func zigZagCoords(size int) [][2]int {
 
 // fillPayload fills the payload in zigzag pattern
 func fillPayload(matrix [][]int, payload []byte) {
-	payloadBitLen := len(payload) * bitsPerByte
-	payloadBits := make([]int, payloadBitLen)
+	payloadBits := make([]int, 0)
 	for _, b := range payload {
 		for bit := bitsPerByte - 1; bit >= 0; bit-- {
 			payloadBits = append(payloadBits, int((b>>bit)&1))
@@ -375,7 +374,7 @@ func fillPayload(matrix [][]int, payload []byte) {
 		col := pos[1]
 
 		// Fill current bit
-		if bitIdx < payloadBitLen {
+		if bitIdx < len(payloadBits) {
 			matrix[row][col] = payloadBits[bitIdx]
 			bitIdx++
 		} else {
