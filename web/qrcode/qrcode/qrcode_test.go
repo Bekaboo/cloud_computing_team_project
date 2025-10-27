@@ -539,6 +539,158 @@ func TestMatrixToHexAndBack(t *testing.T) {
 	}
 }
 
+func TestSubMatrixRot(t *testing.T) {
+	matrix2 := [][]int{
+		{1, 2},
+		{3, 4},
+	}
+
+	matrix4 := [][]int{
+		{1, 2, 3, 4},
+		{5, 6, 7, 8},
+		{9, 10, 11, 12},
+		{13, 14, 15, 16},
+	}
+
+	tests := []struct {
+		name     string
+		matrix   [][]int
+		startRow int
+		startCol int
+		size     int
+		rot      rotationDirection
+		expected [][]int
+	}{
+		{
+			"matrix2 rot90",
+			matrix2,
+			0,
+			0,
+			2,
+			rot90,
+			[][]int{
+				{2, 4},
+				{1, 3},
+			},
+		},
+		{
+			"matrix2 rot180",
+			matrix2,
+			0,
+			0,
+			2,
+			rot180,
+			[][]int{
+				{4, 3},
+				{2, 1},
+			},
+		},
+		{
+			"matrix4 rotation0",
+			matrix4,
+			0,
+			0,
+			4,
+			rot0,
+			matrix4,
+		},
+		{
+			"matrix4 rotation270",
+			matrix4,
+			0,
+			0,
+			4,
+			rot270,
+			[][]int{
+				{13, 9, 5, 1},
+				{14, 10, 6, 2},
+				{15, 11, 7, 3},
+				{16, 12, 8, 4},
+			},
+		},
+		{
+			"matrix2 rot0 sub1",
+			matrix2,
+			1,
+			0,
+			1,
+			rot0,
+			[][]int{
+				{3},
+			},
+		},
+		{
+			"matrix2 rot270 sub1",
+			matrix2,
+			0,
+			1,
+			1,
+			rot270,
+			[][]int{
+				{2},
+			},
+		},
+		{
+			"matrix4 rotation90 sub2",
+			matrix4,
+			0,
+			0,
+			2,
+			rot90,
+			[][]int{
+				{2, 6},
+				{1, 5},
+			},
+		},
+		{
+			"matrix4 rotation180 sub3",
+			matrix4,
+			1,
+			1,
+			3,
+			rot180,
+			[][]int{
+				{16, 15, 14},
+				{12, 11, 10},
+				{8, 7, 6},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := subMatrixRot(tt.matrix, tt.startRow, tt.startCol, tt.size, tt.rot)
+			resultHeight := len(result)
+			resultWidth := len(result[0])
+			expectedHeight := len(tt.expected)
+			expectedWidth := len(tt.expected[0])
+			if resultHeight != expectedHeight || resultWidth != expectedWidth {
+				t.Errorf(
+					"wrong sub-matrix size: expected (%d, %d), got (%d, %d)",
+					expectedHeight,
+					expectedWidth,
+					resultHeight,
+					resultWidth,
+				)
+				return
+			}
+
+			for row := range expectedHeight {
+				for col := range expectedWidth {
+					if result[row][col] != tt.expected[row][col] {
+						t.Errorf(
+							"sub-matrix element mismatch: expected %v, got %v",
+							tt.expected,
+							result,
+						)
+						return
+					}
+				}
+			}
+		})
+	}
+}
+
 // Helper function to create a padded 32x32 hex string for testing
 func createPaddedHexString(qrHex, original string) string {
 	// For simplicity, we'll embed the QR code at top-left of a 32x32 matrix

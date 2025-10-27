@@ -472,7 +472,7 @@ func findQR(matrix [][]int) ([][]int, error) {
 	// Brute-force: try both version sizes, all rotations and all positions
 	for _, size := range []int{v1Size, v2Size} {
 		// Check cases when rotation = 0, 90, 180, 270 degrees
-		for rotation := range 4 {
+		for _, rotation := range []rotationDirection{rot0, rot90, rot180, rot270} {
 			for startRow := 0; startRow <= decodeInputMatrixSize-size; startRow++ {
 				for startCol := 0; startCol <= decodeInputMatrixSize-size; startCol++ {
 					qr := subMatrixRot(matrix, startRow, startCol, size, rotation)
@@ -488,27 +488,37 @@ func findQR(matrix [][]int) ([][]int, error) {
 	return nil, fmt.Errorf("matrix does not contain valid QR code")
 }
 
+type rotationDirection int
+
+const (
+	rot0 rotationDirection = iota
+	rot90
+	rot180
+	rot270
+)
+
 // subMatrixRot extracts a submatrix from given matrix with given rotation
-func subMatrixRot(matrix [][]int, startRow, startCol, size, rot int) [][]int {
+func subMatrixRot(matrix [][]int, startRow, startCol, size int, rot rotationDirection) [][]int {
 	subMatrix := make([][]int, size)
 	for i := range subMatrix {
 		subMatrix[i] = make([]int, size)
 	}
 
-	for i := range size {
-		for j := range size {
-			var srcI, srcJ int
+	for row := range size {
+		for col := range size {
+			srcRow := 0
+			srcCol := 0
 			switch rot {
-			case 0:
-				srcI, srcJ = i, j
-			case 1: // 90 degrees
-				srcI, srcJ = j, size-1-i
-			case 2: // 180 degrees
-				srcI, srcJ = size-1-i, size-1-j
-			case 3: // 270 degrees
-				srcI, srcJ = size-1-j, i
+			case rot0:
+				srcRow, srcCol = row, col
+			case rot90:
+				srcRow, srcCol = col, size-1-row
+			case rot180:
+				srcRow, srcCol = size-1-row, size-1-col
+			case rot270:
+				srcRow, srcCol = size-1-col, row
 			}
-			subMatrix[i][j] = matrix[startRow+srcI][startCol+srcJ]
+			subMatrix[row][col] = matrix[startRow+srcRow][startCol+srcCol]
 		}
 	}
 
