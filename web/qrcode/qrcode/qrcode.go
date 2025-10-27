@@ -395,24 +395,24 @@ func logisticMap(matrix [][]int) {
 	r := logisticMapR
 
 	logisticSize := size*size/bitsPerByte + 1
-	logisticMap := make([]int, logisticSize)
+	logisticMap := make([]byte, logisticSize)
 
 	for i := range logisticSize {
-		logisticMap[i] = int(math.Floor(x * logisticMapMaxValue))
+		logisticMap[i] = byte(math.Floor(x * logisticMapMaxValue))
 		x = r * x * (1 - x)
 	}
 
-	bitIdx := 0
-	for i := range size {
-		for j := range size {
-			mapIdx := bitIdx / bitsPerByte
-			bitPos := (bitsPerByte - 1) - (bitIdx % bitsPerByte)
-
-			if mapIdx < len(logisticMap) {
-				mapBit := (logisticMap[mapIdx] >> bitPos) & 1
-				matrix[i][j] ^= mapBit
-			}
-			bitIdx++
+	// Index of QR code pixel
+	qrCodePixelIdx := 0
+	for row := range size {
+		for col := range size {
+			logisticMapByteIdx := qrCodePixelIdx / bitsPerByte
+			// Bit pos in byte, 0-7, 0 for least significant bit
+			// (LSB) and 0 for most significant bit (MSB)
+			bitPos := (bitsPerByte - 1) - (qrCodePixelIdx % bitsPerByte)
+			mapBit := (logisticMap[logisticMapByteIdx] >> bitPos) & 1
+			matrix[row][col] ^= int(mapBit)
+			qrCodePixelIdx++
 		}
 	}
 }
