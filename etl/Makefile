@@ -1,4 +1,4 @@
-.PHONY: run-mysql stop-mysql load-mysql clean
+.PHONY: run-mysql stop-mysql load-mysql clean backup-mysql build-mysql push-mysql commit-mysql deploy-mysql
 
 # Start MySQL container in local development environment
 run-mysql:
@@ -25,6 +25,27 @@ grant-admin:
 load-mysql: grant-admin
 	docker exec -i mysql-server mysql -uwilliam18652 -pdbroot twitter < schema.sql
 	source .venv/bin/activate && python load_data.py
+
+# Backup database to SQL file
+backup-mysql:
+	docker exec mysql-server mysqldump -uroot -pdbroot --all-databases > backup.sql
+	@echo "Database backed up to backup.sql"
+
+# Build image from Dockerfile
+build-mysql: backup-mysql
+	docker build --platform=linux/amd64 -t williamodinson/twitter:latest .
+
+# Commit running container to image
+commit-mysql:
+	docker commit mysql-server williamodinson/twitter:latest
+
+# Push image to Docker Hub
+push-mysql:
+	docker push williamodinson/twitter:latest
+
+# Sync database: backup, build, and push
+sync-mysql: backup-mysql build-mysql push-mysql
+	@echo "Database backed up, built, and pushed to Docker Hub!"
 
 # Stop MySQL container
 stop-mysql:
