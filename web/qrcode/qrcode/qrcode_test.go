@@ -5,155 +5,6 @@ import (
 	"testing"
 )
 
-func TestEncodeV1WithoutLogisticMap(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "CC Team example",
-			input:    "CC Team",
-			expected: "0xfe03fc120xd06e82bb0x74b5dba70x2ec111070xfaafe00e0x8a05170x492f60x599912030x7d80003a0xff889100x4c00ba050x35d088ee0x964504120x1fca80",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			matrix := deepCopy(v1Matrix)
-			fillPayload(matrix, generatePayload(tt.input))
-			result := matrixToHex(matrix)
-			if result != tt.expected {
-				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
-			}
-		})
-	}
-}
-
-func TestEncodeV2WithoutLogisticMap(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "CC Team is awesome example",
-			input:    "CC Team is awesome!",
-			expected: "0xfe373fc10x38106e990x8bb740050xdba002ec0x10c907fa0xaafe00090xed8880x58d9a8c40x984117080xe20000x3240020b0xbc4140080xa8600ecc0xf80019440xff902b100x48918ba00xfd5d0070x6ee861410x42a22fe0x3800",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			matrix := deepCopy(v2Matrix)
-			fillPayload(matrix, generatePayload(tt.input))
-			result := matrixToHex(matrix)
-			if result != tt.expected {
-				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
-			}
-		})
-	}
-}
-
-func TestEncodeV1(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "CC Team example",
-			input:    "CC Team",
-			expected: "0x66d92b800x5bc76d830x121a7fa60x51c111870x3a5f3ca30x8be36a130xedb223a0xfc8e98780x33bf50de0x2e8709700x545a2d0f0xecef7ae0x461175cd0xff132a",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result, err := Encode(tt.input)
-			if err != nil {
-				t.Fatalf("Encode failed: %v", err)
-			}
-			if result != tt.expected {
-				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
-			}
-		})
-	}
-}
-
-func TestEncodeV2(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{
-			name:     "CC Team is awesome example",
-			input:    "CC Team is awesome!",
-			expected: "0x66ede8530xb3b981a10xed18e4040xa4a0026c0xd039db570x21976f0d0xed168440xfdce22bf0xd67e47ec0x2171a0600x2a1a95010x875f3f480x78347f130x886ccc430xc90f439a0x331f54900x7bbcbf030x20d731250xc555223e0x15858",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result, err := Encode(tt.input)
-			if err != nil {
-				t.Fatalf("Encode failed: %v", err)
-			}
-			if result != tt.expected {
-				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
-			}
-		})
-	}
-}
-
-func TestEncodeTooLong(t *testing.T) {
-	input := "This message is way too long for our QR code implementation"
-	_, err := Encode(input)
-	if err == nil {
-		t.Error("Expected error for message too long, got nil")
-	}
-	if !strings.Contains(err.Error(), "too long") {
-		t.Errorf("Expected 'too long' error, got: %v", err)
-	}
-}
-
-func TestEncodeDecodeRoundTrip(t *testing.T) {
-	tests := []string{
-		"A",
-		"Test",
-		"CC Team",
-		"Hello World!",
-		"1234567890",
-		"CC Team is cool",
-		"The quick brown fox",
-	}
-
-	for _, input := range tests {
-		t.Run(input, func(t *testing.T) {
-			// Encode
-			encoded, err := Encode(input)
-			if err != nil {
-				t.Fatalf("Encode failed: %v", err)
-			}
-
-			// Create a simple 32x32 matrix with the QR code at position (0,0)
-			// This simulates the decode scenario without rotation
-			hexData := createPaddedHexString(encoded, input)
-
-			// Decode
-			decoded, err := Decode(hexData)
-			if err != nil {
-				t.Fatalf("Decode failed: %v", err)
-			}
-
-			if decoded != input {
-				t.Errorf("Round trip failed.\nInput:   '%s'\nDecoded: '%s'", input, decoded)
-			}
-		})
-	}
-}
-
 func TestGeneratePayload(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -462,6 +313,155 @@ func TestZigZagCoords(t *testing.T) {
 						result[i],
 					)
 				}
+			}
+		})
+	}
+}
+
+func TestEncodeV1WithoutLogisticMap(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "CC Team example",
+			input:    "CC Team",
+			expected: "0xfe03fc120xd06e82bb0x74b5dba70x2ec111070xfaafe00e0x8a05170x492f60x599912030x7d80003a0xff889100x4c00ba050x35d088ee0x964504120x1fca80",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			matrix := deepCopy(v1Matrix)
+			fillPayload(matrix, generatePayload(tt.input))
+			result := matrixToHex(matrix)
+			if result != tt.expected {
+				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
+			}
+		})
+	}
+}
+
+func TestEncodeV2WithoutLogisticMap(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "CC Team is awesome example",
+			input:    "CC Team is awesome!",
+			expected: "0xfe373fc10x38106e990x8bb740050xdba002ec0x10c907fa0xaafe00090xed8880x58d9a8c40x984117080xe20000x3240020b0xbc4140080xa8600ecc0xf80019440xff902b100x48918ba00xfd5d0070x6ee861410x42a22fe0x3800",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			matrix := deepCopy(v2Matrix)
+			fillPayload(matrix, generatePayload(tt.input))
+			result := matrixToHex(matrix)
+			if result != tt.expected {
+				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
+			}
+		})
+	}
+}
+
+func TestEncodeV1(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "CC Team example",
+			input:    "CC Team",
+			expected: "0x66d92b800x5bc76d830x121a7fa60x51c111870x3a5f3ca30x8be36a130xedb223a0xfc8e98780x33bf50de0x2e8709700x545a2d0f0xecef7ae0x461175cd0xff132a",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := Encode(tt.input)
+			if err != nil {
+				t.Fatalf("Encode failed: %v", err)
+			}
+			if result != tt.expected {
+				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
+			}
+		})
+	}
+}
+
+func TestEncodeV2(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "CC Team is awesome example",
+			input:    "CC Team is awesome!",
+			expected: "0x66ede8530xb3b981a10xed18e4040xa4a0026c0xd039db570x21976f0d0xed168440xfdce22bf0xd67e47ec0x2171a0600x2a1a95010x875f3f480x78347f130x886ccc430xc90f439a0x331f54900x7bbcbf030x20d731250xc555223e0x15858",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result, err := Encode(tt.input)
+			if err != nil {
+				t.Fatalf("Encode failed: %v", err)
+			}
+			if result != tt.expected {
+				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
+			}
+		})
+	}
+}
+
+func TestEncodeTooLong(t *testing.T) {
+	input := "This message is way too long for our QR code implementation"
+	_, err := Encode(input)
+	if err == nil {
+		t.Error("Expected error for message too long, got nil")
+	}
+	if !strings.Contains(err.Error(), "too long") {
+		t.Errorf("Expected 'too long' error, got: %v", err)
+	}
+}
+
+func TestEncodeDecodeRoundTrip(t *testing.T) {
+	tests := []string{
+		"A",
+		"Test",
+		"CC Team",
+		"Hello World!",
+		"1234567890",
+		"CC Team is cool",
+		"The quick brown fox",
+	}
+
+	for _, input := range tests {
+		t.Run(input, func(t *testing.T) {
+			// Encode
+			encoded, err := Encode(input)
+			if err != nil {
+				t.Fatalf("Encode failed: %v", err)
+			}
+
+			// Create a simple 32x32 matrix with the QR code at position (0,0)
+			// This simulates the decode scenario without rotation
+			hexData := createPaddedHexString(encoded, input)
+
+			// Decode
+			decoded, err := Decode(hexData)
+			if err != nil {
+				t.Fatalf("Decode failed: %v", err)
+			}
+
+			if decoded != input {
+				t.Errorf("Round trip failed.\nInput:   '%s'\nDecoded: '%s'", input, decoded)
 			}
 		})
 	}
