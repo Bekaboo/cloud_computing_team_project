@@ -153,15 +153,20 @@ func Decode(hexData string) (string, error) {
 	// Parse hex string to 32x32 matrix
 	matrix, err := hexToMatrix(hexData, decodeInputMatrixSize)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf(
+			"failed to convert hex to matrix: %v",
+			err,
+		)
 	}
 
-	qrMatrix, err := findQRCode(matrix)
+	qrMatrix, err := findQR(matrix)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf(
+			"failed to find QR code in input matrix: %v",
+			err,
+		)
 	}
 
-	reverseLogisticMap(qrMatrix)
 	payload := extractPayload(qrMatrix)
 	message := decodePayload(payload)
 
@@ -231,7 +236,7 @@ func zigZagCoords(size int) [][2]int {
 	case v2Size:
 		matrix = v2Matrix
 	default:
-		panic(fmt.Sprintf("Unsupported matrix size: %d", size))
+		panic(fmt.Sprintf("Error getting zigzag coords: unsupported matrix size: %d", size))
 	}
 
 	col := size - 1
@@ -420,11 +425,6 @@ func logisticMap(matrix [][]int) {
 	}
 }
 
-// reverseLogisticMap decrypts the matrix
-func reverseLogisticMap(matrix [][]int) {
-	logisticMap(matrix) // XOR is its own inverse
-}
-
 // matrixToHex converts matrix to hex string
 func matrixToHex(matrix [][]int) string {
 	size := len(matrix)
@@ -487,15 +487,16 @@ func hexToMatrix(hexData string, size int) ([][]int, error) {
 	return matrix, nil
 }
 
-// findQRCode locates and extracts QR code from 32x32 matrix
-func findQRCode(matrix [][]int) ([][]int, error) {
-	// Try both version sizes and all rotations
+// findQR locates and extracts QR code from 32x32 matrix
+func findQR(matrix [][]int) ([][]int, error) {
+	// Brute-force: try both version sizes, all rotations and all positions
 	for _, size := range []int{v1Size, v2Size} {
 		// Check cases when rotation = 0, 90, 180, 270 degrees
 		for rotation := range 4 {
 			for startRow := 0; startRow <= decodeInputMatrixSize-size; startRow++ {
 				for startCol := 0; startCol <= decodeInputMatrixSize-size; startCol++ {
-					qr := extractAndRotate(matrix, startRow, startCol, size, rotation)
+					qr := subMatrixRot(matrix, startRow, startCol, size, rotation)
+					logisticMap(qr)
 					if isValidQR(qr) {
 						return qr, nil
 					}
@@ -504,20 +505,20 @@ func findQRCode(matrix [][]int) ([][]int, error) {
 		}
 	}
 
-	return nil, fmt.Errorf("QR code not found in matrix")
+	return nil, fmt.Errorf("matrix does not contain valid QR code")
 }
 
-// extractAndRotate extracts a submatrix and rotates it
-func extractAndRotate(matrix [][]int, startRow, startCol, size, rotation int) [][]int {
-	result := make([][]int, size)
-	for i := range result {
-		result[i] = make([]int, size)
+// subMatrixRot extracts a submatrix from given matrix with given rotation
+func subMatrixRot(matrix [][]int, startRow, startCol, size, rot int) [][]int {
+	subMatrix := make([][]int, size)
+	for i := range subMatrix {
+		subMatrix[i] = make([]int, size)
 	}
 
 	for i := range size {
 		for j := range size {
 			var srcI, srcJ int
-			switch rotation {
+			switch rot {
 			case 0:
 				srcI, srcJ = i, j
 			case 1: // 90 degrees
@@ -527,26 +528,40 @@ func extractAndRotate(matrix [][]int, startRow, startCol, size, rotation int) []
 			case 3: // 270 degrees
 				srcI, srcJ = size-1-j, i
 			}
-			result[i][j] = matrix[startRow+srcI][startCol+srcJ]
+			subMatrix[i][j] = matrix[startRow+srcI][startCol+srcJ]
 		}
 	}
 
-	return result
+	return subMatrix
 }
 
 // isValidQR checks if matrix contains valid QR structural patterns
 func isValidQR(matrix [][]int) bool {
 	size := len(matrix)
 
-	// Check position patterns
-	if !checkPositionPattern(matrix, 0, 0) {
-		return false
+	var skeletonMatrix [][]int
+	switch size {
+	case v1Size:
+		skeletonMatrix = v1Matrix
+	case v2Size:
+		skeletonMatrix = v2Matrix
+	default:
+		panic(
+			fmt.Sprintf(
+				"Error checking possible QR matrix: unsupported matrix size: %d",
+				size,
+			),
+		)
 	}
-	if !checkPositionPattern(matrix, 0, size-positionPatternSize) {
-		return false
-	}
-	if !checkPositionPattern(matrix, size-positionPatternSize, 0) {
-		return false
+
+	// Check if given matrix matches skeleton matrix
+	for row := range size {
+		for col := range size {
+			// Skip payload area (>= 0)
+			if skeletonMatrix[row][col] >= 0 && skeletonMatrix[row][col] != matrix[row][col] {
+				return false
+			}
+		}
 	}
 
 	return true
