@@ -538,6 +538,10 @@ func isValidQR(matrix [][]int) bool {
 	for row := range size {
 		for col := range size {
 			// Skip payload area (>= 0)
+			// FIXME: strictly we should not check padding space
+			// for the zigzag pattern to the right of the position
+			// pattern, but for simplicity let's keep it for now,
+			// only fix if there are false negatives
 			if skeletonMatrix[row][col] >= 0 && skeletonMatrix[row][col] != matrix[row][col] {
 				return false
 			}
