@@ -21,7 +21,6 @@ func TestEncodeV1(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result, err := Encode(tt.input)
-			t.Logf("Encoded '%s' to: %s", tt.input, result)
 			if err != nil {
 				t.Fatalf("Encode failed: %v", err)
 			}
@@ -54,7 +53,6 @@ func TestEncodeV2(t *testing.T) {
 			if result != tt.expected {
 				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
 			}
-			t.Logf("Encoded '%s' to: %s", tt.input, result)
 		})
 	}
 }
