@@ -466,17 +466,61 @@ func TestDecodePayload(t *testing.T) {
 
 func TestEncodeDecodeRoundTrip(t *testing.T) {
 	tests := []struct {
-		name string
-		text string
-		rot  rotationDirection
+		name     string
+		text     string
+		rot      rotationDirection
+		startRow int // First row of the embedded QR code matrix in the input matrix for decoding
+		startCol int // First col of the embedded QR code matrix in the input matrix for decoding
 	}{
-		{"A rot0", "A", rot0},
-		{"Test rot180", "Test", rot180},
-		{"CC Team rot270", "CC Team", rot270},
-		{"Hello World! rot90", "Hello World!", rot90},
-		{"1234567890 rot270", "1234567890", rot270},
-		{"CC Team is cool rot180", "CC Team is cool", rot180},
-		{"The quick brown fox rot90", "The quick brown fox", rot90},
+		{
+			"A rot0",
+			"A",
+			rot0,
+			1,
+			2,
+		},
+		{
+			"Test rot180",
+			"Test",
+			rot180,
+			4, 
+			7,
+		},
+		{
+			"CC Team rot270",
+			"CC Team",
+			rot270,
+			3,
+			1,
+		},
+		{
+			"Hello World! rot90",
+			"Hello World!",
+			rot90,
+			0,
+			8,
+		},
+		{
+			"1234567890 rot270",
+			"1234567890",
+			rot270,
+			9,
+			3,
+		},
+		{
+			"CC Team is cool rot180",
+			"CC Team is cool",
+			rot180,
+			4,
+			0,
+		},
+		{
+			"The quick brown fox rot90",
+			"The quick brown fox",
+			rot90,
+			5,
+			1,
+		},
 	}
 
 	for _, tt := range tests {
@@ -503,6 +547,8 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 			}
 			paddedMatrix := padMatrixForDecodeInput(
 				subMatrixRot(matrix, 0, 0, size, tt.rot),
+				tt.startRow,
+				tt.startCol,
 			)
 			hexData := matrixToHex(paddedMatrix)
 
@@ -716,8 +762,12 @@ func TestSubMatrixRot(t *testing.T) {
 
 // padMatrixForDecodeInput is a helper function to create a padded 32x32 hex
 // string for testing
-func padMatrixForDecodeInput(origMatrix [][]int) [][]int {
+func padMatrixForDecodeInput(origMatrix [][]int, startRow, startCol int) [][]int {
 	origSize := len(origMatrix)
+
+	if origSize+startRow > decodeInputMatrixSize || origSize+startCol > decodeInputMatrixSize {
+		panic("Cannot embed orig matrix to decode input matrix within boundary")
+	}
 
 	paddedMatrix := make([][]int, decodeInputMatrixSize)
 	for i := range decodeInputMatrixSize {
@@ -727,8 +777,8 @@ func padMatrixForDecodeInput(origMatrix [][]int) [][]int {
 	// For simplicity, we'll embed the QR code at top-left of a 32x32 matrix
 	for row := range decodeInputMatrixSize {
 		for col := range decodeInputMatrixSize {
-			if row < origSize && col < origSize {
-				paddedMatrix[row][col] = origMatrix[row][col]
+			if row >= startRow && row < startRow+origSize && col >= startCol && col < startCol+origSize {
+				paddedMatrix[row][col] = origMatrix[row-startRow][col-startCol]
 			} else {
 				// Random padding (alternating pattern for simplicity)
 				paddedMatrix[row][col] = (row + col) % 2
