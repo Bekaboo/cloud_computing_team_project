@@ -143,7 +143,7 @@ func Encode(message string) (string, error) {
 
 	fillPayload(qrCodeMatrix, generatePayload(message))
 	showMatrix(qrCodeMatrix) // DEBUG
-	applyLogisticMap(qrCodeMatrix)
+	logisticMap(qrCodeMatrix)
 
 	return matrixToHex(qrCodeMatrix), nil
 }
@@ -388,8 +388,8 @@ func fillPayload(matrix [][]int, payload []byte) {
 	}
 }
 
-// applyLogisticMap encrypts the matrix using logistic map
-func applyLogisticMap(matrix [][]int) {
+// logisticMap encrypts the matrix using logistic map
+func logisticMap(matrix [][]int) {
 	size := len(matrix)
 	x := logisticMapInitialX
 	r := logisticMapR
@@ -419,7 +419,7 @@ func applyLogisticMap(matrix [][]int) {
 
 // reverseLogisticMap decrypts the matrix
 func reverseLogisticMap(matrix [][]int) {
-	applyLogisticMap(matrix) // XOR is its own inverse
+	logisticMap(matrix) // XOR is its own inverse
 }
 
 // matrixToHex converts matrix to hex string
