@@ -465,27 +465,46 @@ func TestDecodePayload(t *testing.T) {
 }
 
 func TestEncodeDecodeRoundTrip(t *testing.T) {
-	tests := []string{
-		"A",
-		"Test",
-		"CC Team",
-		"Hello World!",
-		"1234567890",
-		"CC Team is cool",
-		"The quick brown fox",
+	tests := []struct {
+		name string
+		text string
+		rot  rotationDirection
+	}{
+		{"A rot0", "A", rot0},
+		{"Test rot180", "Test", rot180},
+		{"CC Team rot270", "CC Team", rot270},
+		{"Hello World! rot90", "Hello World!", rot90},
+		{"1234567890 rot270", "1234567890", rot270},
+		{"CC Team is cool rot180", "CC Team is cool", rot180},
+		{"The quick brown fox rot90", "The quick brown fox", rot90},
 	}
 
-	for _, input := range tests {
-		t.Run(input, func(t *testing.T) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			// Encode
-			encoded, err := Encode(input)
+			encoded, err := Encode(tt.text)
 			if err != nil {
 				t.Fatalf("Encode failed: %v", err)
 			}
 
+			// Size of the QR code matrix that contains the input
+			// text
+			size := v1Size
+			if len(tt.text) > maxV1MessageLength {
+				size = v2Size
+			}
+
 			// Create a simple 32x32 matrix with the QR code at position (0,0)
 			// This simulates the decode scenario without rotation
-			hexData := createPaddedHexString(encoded, input)
+			matrix, err := hexToMatrix(encoded, size)
+			if err != nil {
+				t.Fatalf("Failed to convert encoded hex to matrix: %v", err)
+				return
+			}
+			paddedMatrix := padMatrixForDecodeInput(
+				subMatrixRot(matrix, 0, 0, size, tt.rot),
+			)
+			hexData := matrixToHex(paddedMatrix)
 
 			// Decode
 			decoded, err := Decode(hexData)
@@ -493,8 +512,12 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 				t.Fatalf("Decode failed: %v", err)
 			}
 
-			if decoded != input {
-				t.Errorf("Round trip failed.\nInput:   '%s'\nDecoded: '%s'", input, decoded)
+			if decoded != tt.text {
+				t.Errorf(
+					"Round trip failed.\nInput:   '%s'\nDecoded: '%s'",
+					tt.text,
+					decoded,
+				)
 			}
 		})
 	}
@@ -691,70 +714,27 @@ func TestSubMatrixRot(t *testing.T) {
 	}
 }
 
-// Helper function to create a padded 32x32 hex string for testing
-func createPaddedHexString(qrHex, original string) string {
+// padMatrixForDecodeInput is a helper function to create a padded 32x32 hex
+// string for testing
+func padMatrixForDecodeInput(origMatrix [][]int) [][]int {
+	origSize := len(origMatrix)
+
+	paddedMatrix := make([][]int, decodeInputMatrixSize)
+	for i := range decodeInputMatrixSize {
+		paddedMatrix[i] = make([]int, decodeInputMatrixSize)
+	}
+
 	// For simplicity, we'll embed the QR code at top-left of a 32x32 matrix
-	// This is a simplified version - in reality you'd need to properly
-	// convert the QR hex to a matrix, pad it to 32x32, and convert back
-
-	// Determine QR size
-	qrSize := 21
-	if len(original) > 13 {
-		qrSize = 25
-	}
-
-	// Parse the QR hex into a matrix
-	qrMatrix, err := hexToMatrix(qrHex, qrSize)
-	if err != nil {
-		return qrHex // fallback
-	}
-
-	// Create 32x32 matrix
-	matrix := make([][]int, 32)
-	for i := range matrix {
-		matrix[i] = make([]int, 32)
-		for j := range matrix[i] {
-			if i < qrSize && j < qrSize {
-				matrix[i][j] = qrMatrix[i][j]
+	for row := range decodeInputMatrixSize {
+		for col := range decodeInputMatrixSize {
+			if row < origSize && col < origSize {
+				paddedMatrix[row][col] = origMatrix[row][col]
 			} else {
 				// Random padding (alternating pattern for simplicity)
-				matrix[i][j] = (i + j) % 2
+				paddedMatrix[row][col] = (row + col) % 2
 			}
 		}
 	}
 
-	return matrixToHex(matrix)
-}
-
-func BenchmarkEncode(b *testing.B) {
-	messages := []string{
-		"Test",
-		"CC Team",
-		"Hello World!",
-		"CC Team is awesome!",
-	}
-
-	for _, msg := range messages {
-		b.Run(msg, func(b *testing.B) {
-			for b.Loop() {
-				_, err := Encode(msg)
-				if err != nil {
-					b.Fatal(err)
-				}
-			}
-		})
-	}
-}
-
-func BenchmarkDecode(b *testing.B) {
-	// Pre-encode some test data
-	encoded, _ := Encode("CC Team")
-	hexData := createPaddedHexString(encoded, "CC Team")
-
-	for b.Loop() {
-		_, err := Decode(hexData)
-		if err != nil {
-			b.Fatal(err)
-		}
-	}
+	return paddedMatrix
 }
