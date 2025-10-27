@@ -5,6 +5,56 @@ import (
 	"testing"
 )
 
+func TestEncodeV1WithoutLogisticMap(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "CC Team example",
+			input:    "CC Team",
+			expected: "0xfe03fc120xd06e82bb0x74b5dba70x2ec111070xfaafe00e0x8a05170x492f60x599912030x7d80003a0xff889100x4c00ba050x35d088ee0x964504120x1fca80",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			matrix := deepCopy(v1Matrix)
+			fillPayload(matrix, generatePayload(tt.input))
+			result := matrixToHex(matrix)
+			if result != tt.expected {
+				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
+			}
+		})
+	}
+}
+
+func TestEncodeV2WithoutLogisticMap(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "CC Team is awesome example",
+			input:    "CC Team is awesome!",
+			expected: "0xfe373fc10x38106e990x8bb740050xdba002ec0x10c907fa0xaafe00090xed8880x58d9a8c40x984117080xe20000x3240020b0xbc4140080xa8600ecc0xf80019440xff902b100x48918ba00xfd5d0070x6ee861410x42a22fe0x3800",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			matrix := deepCopy(v2Matrix)
+			fillPayload(matrix, generatePayload(tt.input))
+			result := matrixToHex(matrix)
+			if result != tt.expected {
+				t.Errorf("Expected:\n%s\nGot:\n%s", tt.expected, result)
+			}
+		})
+	}
+}
+
 func TestEncodeV1(t *testing.T) {
 	tests := []struct {
 		name     string
