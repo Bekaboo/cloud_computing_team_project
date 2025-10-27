@@ -37,19 +37,12 @@ const (
 
 	timingPatternIndex = 6
 
-	v2AlignmentPatternMaxCol    = 20
-	v2AlignmentPatternMaxRow    = 20
-	v2AlignmentPatternMinCol    = 16
-	v2AlignmentPatternMinRow    = 16
-
 	logisticMapInitialX = 0.1
 	logisticMapR        = 4.0
 	logisticMapMaxValue = 255
 
 	bitsPerByte     = 8
 	bitsPerHexChunk = 32
-
-	paddingPatternLength = 16
 
 	// Number of bytes used to store payload length
 	payloadLengthByteSize = 1
@@ -58,61 +51,65 @@ const (
 	payloadBytesPerChar = 2
 )
 
+// Skeleton for v1 matrix (21x21)
+//   - 0/1: structural pattern + padding to fit zigzag pattern
+//   - -1: empty space for payload
 var v1Matrix = [][]int{
-	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, 0, 1, 1, 1, 1, 1, 1, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, 0, 1, 0, 0, 0, 0, 0, 1},
 	{1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
 }
 
 var v2Matrix = [][]int{
-	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 1, 1, 1, 1, 1, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 0, 0, 0, 0, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 0, 1, 1, 1, 0, 1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 0, 0, 0, 0, 0, 1},
 	{1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0},
-	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{-1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1},
+	{0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, 1, 0, 0, 0, 1, -1, -1, -1, -1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, 1, 0, 1, 0, 1, -1, -1, -1, -1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, 1, 0, 0, 0, 1, -1, -1, -1, -1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, -1, -1, -1, -1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 0, 1, 1, 1, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 0, 0, 0, 0, 0, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
 }
 
 var (
 	// Padding pattern: 11101100 00010001 (repeated)
 	paddingPattern = []int{1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1}
+	paddingLen     = len(paddingPattern)
 )
 
 // Encode encodes a message into a QR code hex string
@@ -141,6 +138,8 @@ func Encode(message string) (string, error) {
 	}
 
 	fillPayload(qrCodeMatrix, generatePayload(message), size)
+	show(qrCodeMatrix)                                                               // DEBUG
+	fmt.Println("matrixToHex(qrCodeMatrix, size):", matrixToHex(qrCodeMatrix, size)) // DEBUG
 	applyLogisticMap(qrCodeMatrix, size)
 
 	return matrixToHex(qrCodeMatrix, size), nil
@@ -164,6 +163,13 @@ func Decode(hexData string) (string, error) {
 	message := decodePayload(payload)
 
 	return message, nil
+}
+
+// Show prints the QR code matrix for debugging purposes
+func show(matrix [][]int) {
+	for row := range matrix {
+		fmt.Printf("%v\n", matrix[row])
+	}
 }
 
 // deepCopy deep-copies double-nested int array from src and return a new
@@ -196,9 +202,25 @@ func generatePayload(message string) []byte {
 	return payload
 }
 
+type zigZagDirection int
+
+const (
+	left zigZagDirection = iota
+	upRight
+	downRight
+)
+
+type zigZagMomentumDirection int
+
+const (
+	up zigZagMomentumDirection = iota
+	down
+)
+
 // fillPayload fills the payload in zigzag pattern
 func fillPayload(matrix [][]int, payload []byte, size int) {
-	payloadBits := make([]int, 0)
+	payloadBitLen := len(payload) * bitsPerByte
+	payloadBits := make([]int, payloadBitLen)
 	for _, b := range payload {
 		for bit := bitsPerByte - 1; bit >= 0; bit-- {
 			payloadBits = append(payloadBits, int((b>>bit)&1))
@@ -206,66 +228,134 @@ func fillPayload(matrix [][]int, payload []byte, size int) {
 	}
 
 	bitIdx := 0
+	paddingIdx := 0
 	col := size - 1
-	goingUp := true
+	row := size - 1
 
-	for col >= 0 {
-		if col == timingPatternIndex {
+	dir := left
+	momentumDir := up
+
+	for row >= 0 && row < size && col >= 0 && col < size {
+		// Fill current bit
+		if bitIdx < payloadBitLen {
+			matrix[row][col] = payloadBits[bitIdx]
+			bitIdx++
+		} else {
+			// After you fill all the payload in the image array, but still have some
+			// spaces left (assuming you want to encode only one letter, then there should
+			// be some extra spaces in the QR image), just keep writing the sequence of
+			// 11101100 00010001.
+			matrix[row][col] = paddingPattern[paddingIdx%paddingLen]
+			paddingIdx++
+		}
+
+		switch dir {
+		case left:
 			col--
-		}
-		if col < 0 {
-			break
-		}
 
-		for dc := range 2 {
-			c := col - dc
-
-			for r := range size {
-				var row int
-				if goingUp {
-					row = size - 1 - r
-				} else {
-					row = r
+			// Normal cases, keep filling
+			if col >= 0 && matrix[row][col] < 0 {
+				switch momentumDir {
+				case up:
+					dir = upRight
+				case down:
+					dir = downRight
+				default:
+					panic(fmt.Sprintf("Invalid zigzag momentum direction: %v", dir))
 				}
-
-				if !isReserved(row, c, size) {
-					if bitIdx < len(payloadBits) {
-						matrix[row][c] = payloadBits[bitIdx]
-					} else {
-						matrix[row][c] = paddingPattern[(bitIdx-len(payloadBits))%paddingPatternLength]
-					}
-					bitIdx++
-				}
+				continue
 			}
+			// Handle cases when position is out of boundary or
+			// inside reserved area
+			//
+			// End of filling process
+			if col < 0 {
+				break
+			}
+			// Encounter structural patterns, try to move left to
+			// cross the timing pattern
+			if matrix[row][col-1] >= 0 {
+				col--
+			}
+
+		case upRight:
+			col++
+			row--
+			dir = left
+
+			// Normal cases
+			if col < size && row >= 0 && matrix[row][col] < 0 {
+				continue
+			}
+			// Position outside of boundary, move left instead,
+			// following movements will move down
+			if col >= size || row < 0 {
+				col -= 2
+				row++
+				momentumDir = down
+				continue
+			}
+			// Position inside reserved area, traverse up until an
+			// empty position is found, or move left instead
+			origRow := row
+			for row >= 0 && matrix[row][col] >= 0 {
+				row--
+			}
+			// Found an empty position within range
+			if row >= 0 {
+				continue
+			}
+			// Cannot find an available empty position, move left
+			row = origRow + 1
+			col = col - 2
+			// Special case: inside timing pattern
+			if matrix[row][col] >= 0 {
+				col--
+			}
+			momentumDir = down
+
+		case downRight:
+			col++
+			row++
+			dir = left
+
+			// Normal cases
+			if col < size && row < size && matrix[row][col] < 0 {
+				continue
+			}
+			// Position outside of boundary, move left instead,
+			// following movements will move up
+			if col >= size || row >= size {
+				col -= 2
+				row -= 1
+				momentumDir = up
+				// Special case: position inside reserved padding column after moving left,
+				// in which case we directly move up by position pattern size to skip it
+				if matrix[row][col] >= 0 {
+					row -= positionPatternSize
+				}
+				continue
+			}
+			// Position inside reserved area, traverse down until
+			// an empty position is found or move left instead
+			origRow := row
+			for row < size && matrix[row][col] >= 0 {
+				row++
+			}
+			// Found an empty position within range
+			if row < size {
+				continue
+			}
+			// Cannot find an available empty position, move left
+			// instead
+			row = origRow - 1
+			col = col - 2
+			momentumDir = up
+
+		default:
+			panic(fmt.Sprintf("Invalid zigzag direction: %v", dir))
 		}
-
-		col -= 2
-		goingUp = !goingUp
 	}
-}
-
-// isReserved checks if a position is reserved for structural patterns
-func isReserved(row, col, size int) bool {
-	// Position detection patterns (8x8)
-	if (row < positionPatternSize && col < positionPatternSize) ||
-		(row < positionPatternSize && col >= size-positionPatternSize) ||
-		(row >= size-positionPatternSize && col < positionPatternSize) {
-		return true
-	}
-
-	// Timing patterns
-	if row == timingPatternIndex || col == timingPatternIndex {
-		return true
-	}
-
-	// Alignment pattern for version 2
-	if size == v2Size &&
-		row >= v2AlignmentPatternMinRow && row <= v2AlignmentPatternMaxRow &&
-		col >= v2AlignmentPatternMinCol && col <= v2AlignmentPatternMaxCol {
-		return true
-	}
-
-	return false
 }
 
 // applyLogisticMap encrypts the matrix using logistic map
@@ -304,7 +394,7 @@ func reverseLogisticMap(matrix [][]int, size int) {
 // matrixToHex converts matrix to hex string
 func matrixToHex(matrix [][]int, size int) string {
 	var result []string
-	bits := make([]int, 0)
+	bits := make([]int, 0, size*size)
 
 	for i := range size {
 		for j := range size {
@@ -474,7 +564,7 @@ func extractPayload(matrix [][]int, size int) []byte {
 					row = r
 				}
 
-				if !isReserved(row, c, size) {
+				if matrix[row][c] < 0 {
 					bits = append(bits, matrix[row][c])
 				}
 			}

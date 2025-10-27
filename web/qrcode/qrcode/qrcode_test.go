@@ -155,45 +155,6 @@ func TestGeneratePayload(t *testing.T) {
 	}
 }
 
-func TestIsReserved(t *testing.T) {
-	tests := []struct {
-		name     string
-		row      int
-		col      int
-		size     int
-		reserved bool
-	}{
-		// Position detection patterns
-		{"top-left corner", 0, 0, 21, true},
-		{"top-left area", 5, 5, 21, true},
-		{"top-right corner", 0, 20, 21, true},
-		{"bottom-left corner", 20, 0, 21, true},
-
-		// Timing patterns
-		{"timing row", 6, 10, 21, true},
-		{"timing col", 10, 6, 21, true},
-
-		// Alignment pattern (version 2)
-		{"alignment center v2", 18, 18, 25, true},
-		{"alignment area v2", 17, 19, 25, true},
-		{"alignment outside v1", 18, 18, 21, false},
-
-		// Data area
-		{"data area", 10, 10, 21, false},
-		{"data area v2", 12, 12, 25, false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := isReserved(tt.row, tt.col, tt.size)
-			if result != tt.reserved {
-				t.Errorf("isReserved(%d, %d, %d) = %v, want %v",
-					tt.row, tt.col, tt.size, result, tt.reserved)
-			}
-		})
-	}
-}
-
 func TestMatrixToHexAndBack(t *testing.T) {
 	// Create a simple 21x21 matrix with a pattern
 	matrix := make([][]int, 21)
