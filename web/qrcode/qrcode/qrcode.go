@@ -142,7 +142,7 @@ func Encode(message string) (string, error) {
 	}
 
 	fillPayload(qrCodeMatrix, generatePayload(message))
-	show(qrCodeMatrix) // DEBUG
+	showMatrix(qrCodeMatrix) // DEBUG
 	applyLogisticMap(qrCodeMatrix)
 
 	return matrixToHex(qrCodeMatrix), nil
@@ -169,7 +169,7 @@ func Decode(hexData string) (string, error) {
 }
 
 // Show prints the QR code matrix for debugging purposes
-func show(matrix [][]int) {
+func showMatrix(matrix [][]int) {
 	for row := range matrix {
 		fmt.Printf("%v\n", matrix[row])
 	}
