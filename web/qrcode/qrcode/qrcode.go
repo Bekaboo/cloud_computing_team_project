@@ -595,47 +595,32 @@ func checkPositionPattern(matrix [][]int, row, col int) bool {
 // extractPayload extracts payload bits from matrix in zigzag pattern
 func extractPayload(matrix [][]int) []byte {
 	size := len(matrix)
-	bits := make([]int, 0)
+	payload := []byte{}
+	payloadLen := 0
 
-	col := size - 1
-	goingUp := true
+	coords := zigZagCoords(size)
 
-	for col >= 0 {
-		if col == timingPatternIndex {
-			col--
-		}
-		if col < 0 {
-			break
-		}
-
-		for dc := range 2 {
-			c := col - dc
-
-			for r := range size {
-				var row int
-				if goingUp {
-					row = size - 1 - r
-				} else {
-					row = r
-				}
-
-				if matrix[row][c] < 0 {
-					bits = append(bits, matrix[row][c])
-				}
-			}
-		}
-
-		col -= 2
-		goingUp = !goingUp
+	// First get encoded message length
+	for bitIdx := range bitsPerByte * payloadLengthByteSize {
+		coord := coords[bitIdx]
+		row := coord[0]
+		col := coord[1]
+		// Payload bits are filled from most significant bit to least significant
+		// bit, check fillPayload()
+		payloadLen = payloadLen<<1 + matrix[row][col]
 	}
+	payload = append(payload, byte(payloadLen))
 
-	payload := make([]byte, len(bits)/bitsPerByte)
-	for i := range payload {
-		val := 0
-		for j := range bitsPerByte {
-			val = (val << 1) | bits[i*bitsPerByte+j]
+	// Then get all meaningful bits in the payload according to the length
+	for byteIdx := payloadLengthByteSize; byteIdx < payloadLengthByteSize+payloadLen*payloadBytesPerChar; byteIdx++ {
+		var curByte byte
+		for bitIdx := range bitsPerByte {
+			coord := coords[byteIdx*bitsPerByte+bitIdx]
+			row := coord[0]
+			col := coord[1]
+			curByte = curByte<<1 + byte(matrix[row][col])
 		}
-		payload[i] = byte(val)
+		payload = append(payload, curByte)
 	}
 
 	return payload
