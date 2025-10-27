@@ -431,6 +431,39 @@ func TestEncodeTooLong(t *testing.T) {
 	}
 }
 
+func TestDecodePayload(t *testing.T) {
+	tests := []struct {
+		name     string
+		payload  []byte
+		expected string
+	}{
+		{
+			name:     "Single character",
+			payload:  []byte{1, 'A', 0},
+			expected: "A",
+		},
+		{
+			name:     "Multiple characters",
+			payload:  []byte{4, 'T', 1, 'e', 0, 's', 1, 't', 0},
+			expected: "Test",
+		},
+		{
+			name:     "Empty message",
+			payload:  []byte{0},
+			expected: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := decodePayload(tt.payload)
+			if result != tt.expected {
+				t.Errorf("Expected '%s', got '%s'", tt.expected, result)
+			}
+		})
+	}
+}
+
 func TestEncodeDecodeRoundTrip(t *testing.T) {
 	tests := []string{
 		"A",
@@ -503,39 +536,6 @@ func TestMatrixToHexAndBack(t *testing.T) {
 					i, j, matrix[i][j], result[i][j])
 			}
 		}
-	}
-}
-
-func TestDecodePayload(t *testing.T) {
-	tests := []struct {
-		name     string
-		payload  []byte
-		expected string
-	}{
-		{
-			name:     "Single character",
-			payload:  []byte{1, 'A', 0},
-			expected: "A",
-		},
-		{
-			name:     "Multiple characters",
-			payload:  []byte{4, 'T', 1, 'e', 0, 's', 1, 't', 0},
-			expected: "Test",
-		},
-		{
-			name:     "Empty message",
-			payload:  []byte{0},
-			expected: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := decodePayload(tt.payload)
-			if result != tt.expected {
-				t.Errorf("Expected '%s', got '%s'", tt.expected, result)
-			}
-		})
 	}
 }
 
