@@ -106,6 +106,13 @@ var v2Matrix = [][]int{
 	{1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
 }
 
+type qrCodeMatrixVersion int
+
+const (
+	v1 qrCodeMatrixVersion = iota
+	v2
+)
+
 var (
 	// Padding pattern: 11101100 00010001 (repeated)
 	paddingPattern = []int{1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1}
@@ -120,14 +127,11 @@ var (
 //  5. Convert QR code matrix to hex string
 func Encode(message string) (string, error) {
 	msgLen := len(message)
-	var size int
 	var qrCodeMatrix [][]int
 
 	if msgLen <= maxV1MessageLength {
-		size = v1Size
 		qrCodeMatrix = deepCopy(v1Matrix)
 	} else if msgLen <= maxV2MessageLength {
-		size = v2Size
 		qrCodeMatrix = deepCopy(v2Matrix)
 	} else {
 		return "", fmt.Errorf(
@@ -137,12 +141,11 @@ func Encode(message string) (string, error) {
 		)
 	}
 
-	fillPayload(qrCodeMatrix, generatePayload(message), size)
-	show(qrCodeMatrix)                                                               // DEBUG
-	fmt.Println("matrixToHex(qrCodeMatrix, size):", matrixToHex(qrCodeMatrix, size)) // DEBUG
-	applyLogisticMap(qrCodeMatrix, size)
+	fillPayload(qrCodeMatrix, generatePayload(message))
+	show(qrCodeMatrix) // DEBUG
+	applyLogisticMap(qrCodeMatrix)
 
-	return matrixToHex(qrCodeMatrix, size), nil
+	return matrixToHex(qrCodeMatrix), nil
 }
 
 // Decode decodes a QR code hex string to the original message
@@ -153,13 +156,13 @@ func Decode(hexData string) (string, error) {
 		return "", err
 	}
 
-	qrMatrix, size, err := findQRCode(matrix)
+	qrMatrix, err := findQRCode(matrix)
 	if err != nil {
 		return "", err
 	}
 
-	reverseLogisticMap(qrMatrix, size)
-	payload := extractPayload(qrMatrix, size)
+	reverseLogisticMap(qrMatrix)
+	payload := extractPayload(qrMatrix)
 	message := decodePayload(payload)
 
 	return message, nil
@@ -217,37 +220,30 @@ const (
 	down
 )
 
-// fillPayload fills the payload in zigzag pattern
-func fillPayload(matrix [][]int, payload []byte, size int) {
-	payloadBitLen := len(payload) * bitsPerByte
-	payloadBits := make([]int, payloadBitLen)
-	for _, b := range payload {
-		for bit := bitsPerByte - 1; bit >= 0; bit-- {
-			payloadBits = append(payloadBits, int((b>>bit)&1))
-		}
+// zigZagCoords returns list of coordinates to traverse the payload of a matrix
+// for the given matrix size
+func zigZagCoords(size int) [][2]int {
+	// Reference standard matrix without payload
+	var matrix [][]int
+	switch size {
+	case v1Size:
+		matrix = v1Matrix
+	case v2Size:
+		matrix = v2Matrix
+	default:
+		panic(fmt.Sprintf("Unsupported matrix size: %d", size))
 	}
 
-	bitIdx := 0
-	paddingIdx := 0
 	col := size - 1
 	row := size - 1
 
 	dir := left
 	momentumDir := up
 
+	coords := make([][2]int, 0)
+
 	for row >= 0 && row < size && col >= 0 && col < size {
-		// Fill current bit
-		if bitIdx < payloadBitLen {
-			matrix[row][col] = payloadBits[bitIdx]
-			bitIdx++
-		} else {
-			// After you fill all the payload in the image array, but still have some
-			// spaces left (assuming you want to encode only one letter, then there should
-			// be some extra spaces in the QR image), just keep writing the sequence of
-			// 11101100 00010001.
-			matrix[row][col] = paddingPattern[paddingIdx%paddingLen]
-			paddingIdx++
-		}
+		coords = append(coords, [2]int{row, col})
 
 		switch dir {
 		case left:
@@ -356,10 +352,46 @@ func fillPayload(matrix [][]int, payload []byte, size int) {
 			panic(fmt.Sprintf("Invalid zigzag direction: %v", dir))
 		}
 	}
+
+	return coords
+}
+
+// fillPayload fills the payload in zigzag pattern
+func fillPayload(matrix [][]int, payload []byte) {
+	payloadBitLen := len(payload) * bitsPerByte
+	payloadBits := make([]int, payloadBitLen)
+	for _, b := range payload {
+		for bit := bitsPerByte - 1; bit >= 0; bit-- {
+			payloadBits = append(payloadBits, int((b>>bit)&1))
+		}
+	}
+
+	size := len(matrix)
+	bitIdx := 0
+	paddingIdx := 0
+
+	for _, pos := range zigZagCoords(size) {
+		row := pos[0]
+		col := pos[1]
+
+		// Fill current bit
+		if bitIdx < payloadBitLen {
+			matrix[row][col] = payloadBits[bitIdx]
+			bitIdx++
+		} else {
+			// After you fill all the payload in the image array, but still have some
+			// spaces left (assuming you want to encode only one letter, then there should
+			// be some extra spaces in the QR image), just keep writing the sequence of
+			// 11101100 00010001.
+			matrix[row][col] = paddingPattern[paddingIdx%paddingLen]
+			paddingIdx++
+		}
+	}
 }
 
 // applyLogisticMap encrypts the matrix using logistic map
-func applyLogisticMap(matrix [][]int, size int) {
+func applyLogisticMap(matrix [][]int) {
+	size := len(matrix)
 	x := logisticMapInitialX
 	r := logisticMapR
 
@@ -387,14 +419,16 @@ func applyLogisticMap(matrix [][]int, size int) {
 }
 
 // reverseLogisticMap decrypts the matrix
-func reverseLogisticMap(matrix [][]int, size int) {
-	applyLogisticMap(matrix, size) // XOR is its own inverse
+func reverseLogisticMap(matrix [][]int) {
+	applyLogisticMap(matrix) // XOR is its own inverse
 }
 
 // matrixToHex converts matrix to hex string
-func matrixToHex(matrix [][]int, size int) string {
-	var result []string
+func matrixToHex(matrix [][]int) string {
+	size := len(matrix)
 	bits := make([]int, 0, size*size)
+
+	result := []string{}
 
 	for i := range size {
 		for j := range size {
@@ -452,7 +486,7 @@ func hexToMatrix(hexData string, size int) ([][]int, error) {
 }
 
 // findQRCode locates and extracts QR code from 32x32 matrix
-func findQRCode(matrix [][]int) ([][]int, int, error) {
+func findQRCode(matrix [][]int) ([][]int, error) {
 	// Try both version sizes and all rotations
 	for _, size := range []int{v1Size, v2Size} {
 		// Check cases when rotation = 0, 90, 180, 270 degrees
@@ -460,15 +494,15 @@ func findQRCode(matrix [][]int) ([][]int, int, error) {
 			for startRow := 0; startRow <= decodeInputMatrixSize-size; startRow++ {
 				for startCol := 0; startCol <= decodeInputMatrixSize-size; startCol++ {
 					qr := extractAndRotate(matrix, startRow, startCol, size, rotation)
-					if isValidQR(qr, size) {
-						return qr, size, nil
+					if isValidQR(qr) {
+						return qr, nil
 					}
 				}
 			}
 		}
 	}
 
-	return nil, 0, fmt.Errorf("QR code not found in matrix")
+	return nil, fmt.Errorf("QR code not found in matrix")
 }
 
 // extractAndRotate extracts a submatrix and rotates it
@@ -499,7 +533,9 @@ func extractAndRotate(matrix [][]int, startRow, startCol, size, rotation int) []
 }
 
 // isValidQR checks if matrix contains valid QR structural patterns
-func isValidQR(matrix [][]int, size int) bool {
+func isValidQR(matrix [][]int) bool {
+	size := len(matrix)
+
 	// Check position patterns
 	if !checkPositionPattern(matrix, 0, 0) {
 		return false
@@ -515,6 +551,7 @@ func isValidQR(matrix [][]int, size int) bool {
 }
 
 // checkPositionPattern verifies position detection pattern
+// TODO: rewrite checks to compare directly with template matrix
 func checkPositionPattern(matrix [][]int, row, col int) bool {
 	// Check 7x7 outer border is black
 	for i := range positionPatternInnerSize {
@@ -539,7 +576,8 @@ func checkPositionPattern(matrix [][]int, row, col int) bool {
 }
 
 // extractPayload extracts payload bits from matrix in zigzag pattern
-func extractPayload(matrix [][]int, size int) []byte {
+func extractPayload(matrix [][]int) []byte {
+	size := len(matrix)
 	bits := make([]int, 0)
 
 	col := size - 1
