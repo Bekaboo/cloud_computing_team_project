@@ -407,9 +407,12 @@ func logisticMap(matrix [][]int) {
 	for row := range size {
 		for col := range size {
 			logisticMapByteIdx := qrCodePixelIdx / bitsPerByte
-			// Bit pos in byte, 0-7, 0 for least significant bit
-			// (LSB) and 0 for most significant bit (MSB)
-			bitPos := (bitsPerByte - 1) - (qrCodePixelIdx % bitsPerByte)
+			// According to instruction the QR code bits are reversely XORed
+			// with logistic map, e.g. the first logistic map number
+			// x0 = 25 = b00011001, then:
+			// x0 bits:       0   0   0   1   1   0   0   1
+			// qr code col: q07 q06 q05 q04 q03 q02 q01 q00
+			bitPos := qrCodePixelIdx % bitsPerByte
 			mapBit := (logisticMap[logisticMapByteIdx] >> bitPos) & 1
 			matrix[row][col] ^= int(mapBit)
 			qrCodePixelIdx++
