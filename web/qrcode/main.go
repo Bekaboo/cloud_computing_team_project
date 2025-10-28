@@ -122,6 +122,7 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("Error handling qrcode decode request: %v", err),
 			http.StatusInternalServerError,
 		)
+		return
 	}
 
 	resp, err := http.Post(
