@@ -153,14 +153,7 @@ func Encode(message string) (string, error) {
 // Decode decodes a QR code hex string to the original message
 func Decode(hexData string) (string, error) {
 	// Parse hex string to 32x32 matrix
-	matrix, err := hexToMatrix(hexData, decodeInputMatrixSize)
-	if err != nil {
-		return "", fmt.Errorf(
-			"failed to convert hex to matrix: %v",
-			err,
-		)
-	}
-
+	matrix := hexToMatrix(hexData, decodeInputMatrixSize)
 	qrMatrix, err := findQR(matrix)
 	if err != nil {
 		return "", fmt.Errorf(
@@ -445,7 +438,7 @@ func matrixToHex(matrix [][]int) string {
 }
 
 // hexToMatrix converts hex string to matrix
-func hexToMatrix(hexData string, size int) ([][]int, error) {
+func hexToMatrix(hexData string, size int) [][]int {
 	hexData = strings.ReplaceAll(hexData, "0x", " 0x")
 	hexData = strings.TrimSpace(hexData)
 	hexParts := strings.Split(hexData, " ")
@@ -455,7 +448,7 @@ func hexToMatrix(hexData string, size int) ([][]int, error) {
 		part = strings.TrimPrefix(part, "0x")
 		val, err := strconv.ParseUint(part, 16, 64)
 		if err != nil {
-			return nil, err
+			panic(fmt.Sprintf("Failed to convert hex to matrix: %v", err))
 		}
 
 		// Determine bit length
@@ -479,7 +472,7 @@ func hexToMatrix(hexData string, size int) ([][]int, error) {
 		}
 	}
 
-	return matrix, nil
+	return matrix
 }
 
 // findQR locates and extracts QR code from 32x32 matrix

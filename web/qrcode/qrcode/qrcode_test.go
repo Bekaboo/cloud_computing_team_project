@@ -466,11 +466,11 @@ func TestDecodePayload(t *testing.T) {
 	}
 }
 
-func TestMatrixToHexAndBack(t *testing.T) {
+func TestMatrixToHexAndBackV1(t *testing.T) {
 	// Create a simple 21x21 matrix with a pattern
-	matrix := make([][]int, 21)
+	matrix := make([][]int, v1Size)
 	for i := range matrix {
-		matrix[i] = make([]int, 21)
+		matrix[i] = make([]int, v1Size)
 		for j := range matrix[i] {
 			matrix[i][j] = (i + j) % 2
 		}
@@ -478,20 +478,14 @@ func TestMatrixToHexAndBack(t *testing.T) {
 
 	// Convert to hex
 	hexStr := matrixToHex(matrix)
-
 	if hexStr == "" {
 		t.Fatal("matrixToHex returned empty string")
 	}
 
 	// Convert back
-	result, err := hexToMatrix(hexStr, 21)
-	if err != nil {
-		t.Fatalf("hexToMatrix failed: %v", err)
-	}
-
-	// Verify dimensions
-	if len(result) != 21 {
-		t.Errorf("Expected 21 rows, got %d", len(result))
+	result := hexToMatrix(hexStr, v1Size)
+	if len(result) != v1Size {
+		t.Errorf("Expected %d rows, got %d", v1Size, len(result))
 	}
 
 	// Verify content
