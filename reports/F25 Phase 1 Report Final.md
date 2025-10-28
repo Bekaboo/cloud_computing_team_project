@@ -793,7 +793,6 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 >
 > **Load balancing:**
 >
-- For every tweak you listed above, try to explain how it contributes to performance.
 > Distributes traffic across multiple database replicas or application servers. With 3 replicas, read capacity theoretically triples. Load balancer must detect failed instances quickly via health checks to avoid sending requests to dead backends.
 
 ## Question 10: Storage-tier deployment orchestration
@@ -810,9 +809,64 @@ In addition to your web-tier deployment orchestration, it is equally important t
 Once the service is set up and running, it generates a large amount of status data. They help us monitor if the system is operational and also give us insights into its performance.
 
 - What CloudWatch metrics are useful for monitoring the health of your system? What metrics help you understand performance?
+
+> For monitoring system health, we primarily track Target Health metrics through the ALB/NLB, specifically UnHealthyHostCount and HealthyHostCount to ensure our instances are responding to health checks properly.
+>
+> **Performance Metrics:**
+>
+> * Throughput: NetworkIn/NetworkOut for checking warmup status (when the line stays straight, warmup is complete), ProcessedBytes
+> * Connection Metrics: ActiveConnectionCount, NewConnectionCount, RejectedConnectionCount
+> * CPU/Memory: CPUUtilization, MemoryUtilization (if using Container Insights)
+> * Request Rate: RequestCountPerTarget to identify hot spots
+
 - What statistics can you collect if you have SSH access to the VM? What tools did you use? What did they tell you?
+
+> When we have SSH access to the VMs, we collect system statistics to understand resource utilization at the OS level.
+>
+> **System Statistics:**
+>
+> * CPU: `top`, `mpstat` - shows per-core usage, load averages, CPU steal time
+> * Memory: `free -h`, `vmstat` - shows available memory, swap usage, cache/buffer usage
+>
+> Since the blockchain service and QR code service are not memory heavy (both are computation heavy), we don't need to worry about other metrics beyond CPU and basic memory monitoring.
+>
+> **Key Insights:**
+>
+> * High CPU steal time indicates noisy neighbors in virtualized environments
+> * Memory pressure can be seen through swap usage and OOM killer logs
+
 - What statistics can you collect if you have kubectl access but not SSH access into the nodes? What tools did you use? What did they tell you?
+
+> We utilize mainly two metrics: `kubectl top pods` and `kubectl top nodes`. The pods metric lets us understand whether the pods have any performance lagging (not >95% CPU usage), and the nodes metric lets us know whether the pods are distributed evenly, making use of each VM.
+>
+> **Commands We Use:**
+>
+> * `kubectl top nodes` - CPU/memory usage per node, shows distribution
+> * `kubectl top pods` - CPU/memory per pod, identifies resource-hungry pods
+> * `kubectl get pods -o wide` - pod distribution across nodes, restarts, status
+>
+> **Insights:**
+>
+> * Uneven pod distribution suggests scheduling constraints or node affinity rules
+> * Pods not reaching 95% CPU (as we noted) means room for optimization or proper resource limits
+> * Frequent restarts indicate application crashes or failed health checks
+> * MemoryPressure/DiskPressure on nodes triggers pod evictions
+
 - How do you monitor the status of your database? What noteworthy insights did you gain?
+
+> In phase 1, we could only use a self-managing database instead of Amazon RDS, which offers greater control over monitoring and optimization.
+>
+> **Key Metrics to Monitor:**
+>
+> * Performance: ReadLatency, WriteLatency, ReadThroughput, WriteThroughput
+> * Query Performance: Slow query logs, query execution time, queries per second
+>
+> **Insights:**
+>
+> * Slow queries consuming disproportionate resources
+> * Cache hit ratio below 95% indicates insufficient memory allocation
+> * IOPS throttling during peak traffic periods
+> * Lock contention from long-running transactions
 
 ## Question 12: Profiling
 
