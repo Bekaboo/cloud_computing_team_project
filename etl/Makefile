@@ -3,14 +3,14 @@
 # Start MySQL container in local development environment
 run-mysql:
 	docker run -d \
-		--platform linux/amd64 \
+		--platform linux/arm64 \
 		--name mysql-server \
 		-e MYSQL_ROOT_PASSWORD=dbroot \
 		-e MYSQL_DATABASE=twitter \
 		-e MYSQL_USER=william18652 \
 		-e MYSQL_PASSWORD=dbroot \
 		-p 3306:3306 \
-		mysql:5.7 \
+		mysql:8.0 \
 		--local-infile=1 \
 
 grant-admin:
@@ -33,7 +33,7 @@ backup-mysql:
 
 # Build image from Dockerfile
 build-mysql: backup-mysql
-	docker build --platform=linux/amd64 -t williamodinson/twitter:latest .
+	docker build --platform=linux/arm64 -t williamodinson/twitter:latest .
 
 # Commit running container to image
 commit-mysql:
