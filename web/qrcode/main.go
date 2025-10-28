@@ -138,8 +138,8 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() {
-		if resp.Body.Close() != nil {
-			panic(fmt.Sprintf("Failed to close response body: %v", err))
+		if e := resp.Body.Close(); e != nil {
+			panic(fmt.Sprintf("Failed to close response body: %v", e))
 		}
 	}()
 
