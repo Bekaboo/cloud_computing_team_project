@@ -493,7 +493,190 @@ We first extract and transform the raw data and then store it in databases in a 
 When you are optimizing your schema in Phase 2, you will want to look at different metrics to understand the potential bottlenecks and come up with a better solution (before trying to tune parameters!). These iterations take a lot of time, and a lot of experimentation, so keep this in mind while designing your schema in Phase 1.
 
 - What is your schema for Twitter Service in Phase 1? Did you already have multiple iterations of schemas? If so, please describe the previous schemas you have designed and explain why you decide to iterate to a new schema.
+
+> ### Schema Evolution Overview
+>
+> We went through three major schema iterations during Phase 1 development, each addressing performance bottlenecks discovered through load testing and query profiling.
+>
+> ### First Iteration: Normalized Schema with Foreign Keys
+>
+> Our initial schema followed traditional database normalization principles with foreign key constraints to maintain referential integrity:
+>
+> **Design Philosophy:** We created a `users` table as the central entity with foreign keys from `contacts` table referencing `from_user` and `to_user` back to the `users` table. This ensured data consistency and prevented orphaned records.
+>
+> **Why We Abandoned It:**
+>
+> The foreign key constraints created a catastrophic bottleneck during data loading. Our bulk insert of 20.5 million contact records took over 8 hours (we aborted it) because MySQL validated referential integrity on every single insert. Each contact insertion required two index lookups in the users table to validate both `from_user` and `to_user` foreign keys.
+>
+> Additionally, during read queries, MySQL's query optimizer sometimes performed unnecessary joins through the foreign key relationships even when we only needed user IDs, adding overhead to every query. We realized that referential integrity could be enforced during ETL rather than at the database level, and our read-heavy workload didn't benefit from the foreign key constraints.
+>
+> ### Second Iteration: Basic Indexed Schema Without Partitioning
+>
+> After abandoning foreign keys, we created a simpler schema focused on query performance:
+>
+> ```sql
+> CREATE TABLE contacts (
+>  tweet_id VARCHAR(32) NOT NULL,
+>  from_user VARCHAR(32) NOT NULL,
+>  to_user VARCHAR(32) NOT NULL,
+>  tweet_text TEXT NOT NULL,
+>  tweet_timestamp BIGINT NOT NULL,
+>  screen_name VARCHAR(255),
+>  description TEXT,
+>  hashtags TEXT,
+>  contact_type ENUM('reply', 'retweet') NOT NULL,
+>  PRIMARY KEY (from_user, tweet_id)
+> ) ENGINE=InnoDB;
+>
+> CREATE INDEX idx_from_user ON contacts(from_user);
+> CREATE INDEX idx_from_to_type ON contacts(from_user, to_user, contact_type);
+> CREATE INDEX idx_from_timestamp_id ON contacts(from_user, tweet_timestamp DESC, tweet_id DESC);
+> CREATE INDEX idx_from_type_timestamp ON contacts(from_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
+>
+> CREATE TABLE interaction_scores (
+>  from_user VARCHAR(32) NOT NULL,
+>  to_user VARCHAR(32) NOT NULL,
+>  interaction_score DECIMAL(10, 5) NOT NULL,
+>  PRIMARY KEY (from_user, to_user)
+> ) ENGINE=InnoDB;
+>
+> CREATE INDEX idx_to_user ON interaction_scores(to_user);
+> CREATE INDEX idx_score ON interaction_scores(interaction_score DESC);
+> ```
+>
+> **Design Decisions:**
+>
+> We denormalized user information (screen_name, description) directly into the contacts table to avoid joins during tweet retrieval. The composite primary key `(from_user, tweet_id)` naturally clusters tweets by the sending user. We created multiple indexes anticipating different query patterns: lookups by from_user, by contact type, and by timestamp ordering.
+>
+> **Why We Abandoned It:**
+>
+> The fundamental issue was a mismatch between our index design and the actual queries the webservice needed to execute. We designed indexes anticipating certain query patterns, but when we implemented the webservice endpoints, the real queries didn't align with our index structure.
+>
+> The `idx_from_timestamp_id` index was redundant since `from_user` was already the leading column in the primary key, making this index essentially duplicate information. The `idx_score` index on interaction_scores was never used by the query optimizer because our queries filtered on user pairs, not scores. More critically, when queries needed to look up contacts by `to_user` (reverse direction - "who contacted this user?"), they resulted in full table scans because none of our indexes started with `to_user`.
+>
+> Additionally, the webservice queries themselves weren't well-designed. We were making separate queries to fetch contact information and then additional queries to the user_info table to get screen names and descriptions for the `to_user` in each contact. This N+1 query pattern meant a single API request that returned 20 contacts resulted in 21 database queries (1 for contacts + 20 for user info lookups).
+>
+> Through `EXPLAIN` analysis, we realized we needed bidirectional indexes that could serve both "from user X" and "to user X" query patterns efficiently, and we needed to rethink our data denormalization strategy to avoid the N+1 query problem.
+>
+> ### Third Iteration: Partitioned and Compressed Schema (Current)
+>
+> Our current production schema addresses the identified bottlenecks through partitioning and optimized indexing:
+>
+> ```sql
+> CREATE TABLE contacts (
+>  tweet_id VARCHAR(32) NOT NULL,
+>  from_user VARCHAR(32) NOT NULL,
+>  to_user VARCHAR(32) NOT NULL,
+>  tweet_text TEXT NOT NULL,
+>  tweet_timestamp BIGINT NOT NULL,
+>  screen_name VARCHAR(255),
+>  description TEXT,
+>  hashtags TEXT,
+>  contact_type ENUM('reply', 'retweet') NOT NULL,
+>  PRIMARY KEY (from_user, tweet_id)
+> ) ENGINE=InnoDB
+> ROW_FORMAT=COMPRESSED
+> PARTITION BY KEY (from_user)
+> PARTITIONS 16;
+>
+> CREATE INDEX idx_to_from_type_timestamp
+>  ON contacts(to_user, from_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
+>
+> CREATE INDEX idx_from_to_type_timestamp
+>  ON contacts(from_user, to_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
+>
+> CREATE TABLE interaction_scores (
+>  from_user VARCHAR(32) NOT NULL,
+>  to_user VARCHAR(32) NOT NULL,
+>  interaction_score DECIMAL(10, 5) NOT NULL,
+>  PRIMARY KEY (from_user, to_user)
+> ) ENGINE=InnoDB
+> ROW_FORMAT=DYNAMIC
+> PARTITION BY KEY (from_user)
+> PARTITIONS 16;
+>
+> CREATE INDEX idx_to_user ON interaction_scores(to_user, from_user);
+> ```
+>
+> **Key Improvements:**
+>
+> **16-way Partitioning by from_user:** This distributes data across 16 physical partitions based on a hash of `from_user`. Popular users' data now spreads across different partitions, reducing hotspot contention. When multiple threads query different users simultaneously, they're more likely to hit different partitions, improving parallel access patterns. MySQL can also prune partitions when queries include `from_user` in the WHERE clause.
+>
+> **Optimized Composite Indexes:** We redesigned indexes to support both query directions efficiently. The `idx_to_from_type_timestamp` index enables fast lookups for "who contacted user X?" queries by leading with `to_user`, while `idx_from_to_type_timestamp` handles "who did user X contact?" queries. Both indexes include all filter columns (contact_type) and sort columns (tweet_timestamp, tweet_id) to enable covering index queries without table lookups.
+>
+> **Removed Redundant Indexes:** We eliminated `idx_from_user` (redundant with primary key), `idx_from_to_type` (subsumed by the new composite indexes), `idx_from_timestamp_id` (redundant with primary key ordering), `idx_from_type_timestamp` (subsumed by new composite), and `idx_score` on interaction_scores (never used by optimizer). This reduces index maintenance overhead during writes and saves storage space.
+>
+> **Compression and Row Formats:** `ROW_FORMAT=COMPRESSED` on contacts reduces disk I/O for the largest table, improving cache hit rates. We use `ROW_FORMAT=DYNAMIC` for other tables to allow efficient variable-length field storage without the CPU overhead of compression.
+>
+> This schema successfully addressed the index/query mismatch issues from the previous iteration and provided the foundation for achieving the Phase 1 checkpoint target.
+
 - List 2 potential optimization that can be applied to your schemas. How might they improve your performance?
+
+> ### Optimization 1: Denormalize to_user Information into Contacts Table
+>
+> **Current Problem:** The contacts table currently stores screen_name and description for the `from_user` (the person who sent the tweet), but not for the `to_user` (the recipient). When the webservice needs to display a list of contacts showing information about both parties, it must make an additional query to the user_info table for each `to_user` to fetch their screen_name and description. This creates an N+1 query problem where fetching 20 contacts requires 21 queries (1 main query + 20 user lookups).
+>
+> **Implementation:** Extend the contacts table schema to include to_user information:
+>
+> ```sql
+> CREATE TABLE contacts (
+>  tweet_id VARCHAR(32) NOT NULL,
+>  from_user VARCHAR(32) NOT NULL,
+>  to_user VARCHAR(32) NOT NULL,
+>  tweet_text TEXT NOT NULL,
+>  tweet_timestamp BIGINT NOT NULL,
+>  from_screen_name VARCHAR(255),      -- Renamed from screen_name
+>  from_description TEXT,              -- Renamed from description
+>  to_screen_name VARCHAR(255),        -- NEW: to_user's screen name
+>  to_description TEXT,                -- NEW: to_user's description
+>  hashtags TEXT,
+>  contact_type ENUM('reply', 'retweet') NOT NULL,
+>  PRIMARY KEY (from_user, tweet_id)
+> ) ENGINE=InnoDB
+> ROW_FORMAT=COMPRESSED
+> PARTITION BY KEY (from_user)
+> PARTITIONS 16;
+> ```
+>
+> **How It Improves Performance:**
+>
+> This denormalization eliminates the N+1 query pattern entirely. A single query to the contacts table now returns all necessary information to render the UI - both the sender's and recipient's details. The webservice can fetch 20 contacts with complete user information in one query instead of 21.
+>
+> **Trade-offs:**
+>
+> The contacts table size increases since we're duplicating user information. Each contact now stores two sets of user metadata instead of one. However, this is an acceptable space-for-speed tradeoff in a read-heavy system. The user_info table remains as the source of truth for current user information, while the contacts table acts as a historical snapshot showing what the user's profile looked like at the time of the interaction.
+>
+> **Data Consistency:** Since user profiles change over time (users update their screen names and descriptions), the denormalized data in contacts represents a historical snapshot rather than current information. This is actually desirable for social interactions - if someone changes their username, old conversations should still show who they were at the time. If displaying current information is required, the application can still query user_info, but most use cases benefit from the historical snapshot.
+>
+> ### Optimization 2: Pre-computed User Interactions Table
+>
+> **Implementation:** Create a new table that stores the most recent interaction between each user pair:
+>
+> ```sql
+> CREATE TABLE user_interactions (
+>     from_user VARCHAR(32) NOT NULL,
+>     to_user VARCHAR(32) NOT NULL,
+>     latest_tweet_id VARCHAR(32) NOT NULL,
+>     latest_contact_type ENUM('reply', 'retweet') NOT NULL,
+>     total_interactions INT NOT NULL,
+>     PRIMARY KEY (from_user, to_user)
+> ) ENGINE=InnoDB
+> ROW_FORMAT=DYNAMIC
+> PARTITION BY KEY (from_user)
+> PARTITIONS 16;
+>
+> CREATE INDEX idx_to_user ON user_interactions(to_user, from_user);
+> ```
+>
+> This table is populated by a Spark job that processes the contacts table and pre-computes the latest tweet for each (from_user, to_user) pair. Instead of the webservice scanning through potentially thousands of contacts to find the most recent interaction between two users, it can look up this summary table directly.
+>
+> **How It Improves Performance:**
+>
+> **Eliminates Expensive Scans:** When the webservice needs to find "what was user A's most recent interaction with user B?", the current approach requires scanning the contacts table with a query like `SELECT * FROM contacts WHERE from_user=A AND to_user=B ORDER BY tweet_timestamp DESC LIMIT 1`. For active users with thousands of contacts, this scans many index entries. With `user_interactions`, this becomes a single primary key lookup.
+>
+> **Supports Recommendation Queries:** The recommendation system needs to find which users someone interacts with most frequently. Instead of aggregating the full contacts table at query time, the `total_interactions` count is pre-computed. Queries can efficiently find "show me the top N users that user A interacts with" by scanning only the user_interactions table.
+>
+> **Smaller Table Size:** Instead of 20.5 million contact records, the user_interactions table contains only unique (from_user, to_user) pairs - likely 5-8 million rows. This much smaller table fits more easily in the buffer pool and has smaller, faster indexes.
 
 ## Question 9: Optimizations and Tweaks
 
