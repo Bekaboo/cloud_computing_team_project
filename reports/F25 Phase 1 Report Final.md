@@ -684,7 +684,117 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 **To plan better for future phases, you should consider the following**: A good schema will easily double or even triple the target RPS of your Twitter Service without any parameter tuning. It is advised to first focus on improving your schema and get an okay performance with your best cluster configuration. If you are 10 times (an order of magnitude) away from the target, then it is very unlikely to make up the difference with parameter tunings.
 
 - List as many possible items to tweak as you can find that might impact performance in terms of Kubernetes config, web framework, your code, DBs, DB connectors, OS, etc. Choose at least three optimizations, apply them one at a time and show a table with the microservice you are optimizing, the optimization you have applied, and the RPS before and after applying it.
+
+> ### Possible Performance Tweaks
+>
+> **Kubernetes Configuration:**
+>
+> * Resource limits and requests (CPU, memory)
+> * Horizontal Pod Autoscaler (HPA) settings
+> * Pod topology spread constraints
+> * Node affinity and anti-affinity rules
+> * Liveness and readiness probe intervals
+>
+> **Web Framework:**
+>
+> * Whether framework compiles to machine language (compiled vs interpreted)
+> * gRPC vs RESTful API protocol choice
+> * Web framework selection (Flask, FastAPI, Spring Boot, Go gin, etc.)
+> * Logging verbosity and implementation
+> * Async/await patterns for non-blocking I/O
+> * Connection pooling configuration
+>
+> **Application Code:**
+>
+> * Query optimization - use indexes, avoid N+1 queries, batch operations
+> * Caching strategies - in-memory cache (Redis) for hot data
+>
+> **Database (MySQL):**
+>
+> * Table partitioning strategy - distributes data for parallel access
+> * Index optimization - covering indexes, composite indexes
+> * Network load balancing & application load balancing
+>
+> ### Applied Optimizations and Results
+>
+> | Microservice       | Optimization Applied                                         | RPS Before | RPS After | Improvement |
+> | ------------------ | ------------------------------------------------------------ | ---------- | --------- | ----------- |
+> | Blockchain Service | Switched from ALB to NLB                                     | 16000 RPS  | 22000 RPS | 1.375       |
+>
+
 - For every tweak you listed above, try to explain how it contributes to performance.
+> #### Kubernetes Configuration
+>
+> **Resource limits and requests:**
+> 
+> CPU requests guarantee minimum CPU time for your pods. If set too low, pods compete for CPU and get throttled, making requests slower. One note is that since most of the family members have a vCPU-to-memory ratio of 1:4, the memory is generally sufficient. This will reduce the complexity of parameterizing this aspect.
+> 
+> **HPA:**
+>
+> HPA automatically adds more pods when CPU or memory usage gets high. This prevents overload during traffic spikes by scaling out capacity to match demand. Without HPA, fixed pod count means requests queue up and timeout when load increases.
+>
+> **Pod topology spread constraints:**
+>
+> Spreads pods across different nodes to avoid resource contention. When all pods run on one node, they compete for that node's CPU, memory, and network bandwidth. Spreading them across nodes multiplies available resources and improves throughput.
+>
+> **Node affinity and anti-affinity rules:**
+>
+> Controls which nodes pods run on. Can place database-heavy pods on nodes with fast SSDs, or spread replicas across nodes so they don't compete for resources. Improves performance by matching workloads to appropriate hardware.
+>
+> **Liveness and readiness probe intervals:**
+>
+> Probes check if pods are healthy. Frequent checks (every 1 second) quickly detect failures but add overhead. Less frequent checks (every 30 seconds) reduce overhead but leave unhealthy pods in rotation longer. Balance detection speed with resource usage.
+>
+> #### Web Framework
+>
+> **Compiled vs interpreted languages:**
+>
+> Compiled languages (Go) run 10-100× faster than interpreted languages (Python) because they execute native machine code directly. For CPU-intensive work, this means 1 core for Go vs 20 cores for Python at the same throughput.
+>
+> **gRPC vs RESTful:**
+>
+> gRPC uses Protocol Buffers (binary, smaller) and HTTP/2 (multiplexing). This makes serialization 5-20× faster and eliminates connection setup overhead. Result: lower CPU usage and lower latency, especially for microservice-to-microservice calls.
+>
+> **Web framework selection:**
+>
+> Different frameworks have different overhead. Async frameworks (FastAPI, Go) handle more concurrent requests with fewer threads than sync frameworks (Flask). Lightweight frameworks add 100μs per request, heavy frameworks add 2-5ms. This compounds at high RPS.
+>
+> **Logging verbosity:**
+>
+> Debug-level logging can reduce throughput by 30-50% due to CPU (formatting strings) and I/O (writing to disk). Use INFO level in production and async logging to avoid blocking request handling.
+>
+> **Async/await patterns:**
+>
+> Allows one thread to handle many concurrent requests by not blocking during I/O waits. Can handle 1000 concurrent requests with 8-16 threads instead of 1000 threads. Saves memory and reduces context switching overhead.
+>
+> **Connection pooling:**
+>
+> Reuses connections instead of creating new ones for each request. Creating a new database connection takes 10-50ms. With pooling, checkout from pool takes microseconds. Critical for high-throughput services.
+>
+> ### Application Code
+>
+> **Query optimization:**
+>
+> Proper indexes make queries 1000× faster (milliseconds vs seconds). Avoiding N+1 queries reduces 21 database round trips to 2 round trips. Batch operations combine 100 individual operations into one. These are often the highest-impact optimizations.
+>
+> **Redis caching:**
+>
+> Serves frequently accessed data from memory (0.1-1ms) instead of database (5-10ms). 90% cache hit rate means 90% of queries are 5-10× faster and database load drops 90%. Critical for read-heavy workloads.
+>
+> ### Database
+>
+> **Table partitioning:**
+>
+> Splits large tables into smaller partitions. Queries only scan relevant partitions (16× smaller scan for 16 partitions). Different partitions can be accessed in parallel without lock contention. Hot partitions stay cached in memory better.
+>
+> **Index optimization:**
+>
+> Covering indexes contain all columns needed by a query, eliminating table lookups (50-80% less I/O). Composite indexes must have columns in the right order - leading column must appear in WHERE clause. Too many indexes slow down writes.
+>
+> **Load balancing:**
+>
+- For every tweak you listed above, try to explain how it contributes to performance.
+> Distributes traffic across multiple database replicas or application servers. With 3 replicas, read capacity theoretically triples. Load balancer must detect failed instances quickly via health checks to avoid sending requests to dead backends.
 
 ## Question 10: Storage-tier deployment orchestration
 
