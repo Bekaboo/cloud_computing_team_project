@@ -104,7 +104,7 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(
 			w,
 			fmt.Sprintf("Error handling qrcode decode request: timestamp is not a valid number: %v", err),
-			http.StatusInternalServerError,
+			http.StatusBadRequest,
 		)
 		return
 	}
