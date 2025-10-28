@@ -266,15 +266,65 @@ We know it takes dozens (or hundreds) of iterations to build a satisfactory syst
 We have 1TB of raw data, which takes a non-trivial amount of time and money to process. It is strongly advised to test, run, and debug your E & T on a small portion of the data locally, and plan wisely before booting expensive clusters! Please briefly explain:
 
 - The programming model/framework used for the ETL job and justification
+
+> Apache Spark 3.x (Scala) with DataFrame API on Google Cloud Dataproc.
+>
+> **Justifications**: distributed processing for 1TB dataset, fault tolerance with checkpointing, dynamic resource allocation, native JSON support with malformed record handling, rich transformations (window functions, aggregations, pivots), seamless GCS integration, and lazy evaluation for query optimization.
+
 - The number and type of instances used during ETL and justification
+
+> **Cluster configuration**: 1 master (n2-standard-2: 2 vCPUs, 8GB RAM) and 7 workers (n2-standard-4: 4 vCPUs, 16GB RAM each).
+>
+> **Spark configuration**: 8GB executor memory, 4 cores per executor, 4GB driver memory, 2GB memory overhead, 400 shuffle partitions, dynamic allocation (5-30 executors).
+>
+> Justification: n2-standard-4 provides balanced CPU/memory ratio (1:4) for Spark workloads, 8GB executor memory handles large aggregations without OOM, 7 workers provide 28 cores for sufficient parallelism, dynamic allocation optimizes resource usage across varying workload stages.
+
 - The execution time for the ETL process, excluding database load time
+
+> 55 minutes 44 seconds (0.93 hours)
+
 - The time spent loading your data into the database
+
+> \> 5 hours (even with indexes disabled and foreign keys removed)
+
 - The overall cost of the ETL process
+
+> \> \$50 total, including: testing on mini-dataset (\~\$10-15), >10 failed runs on full dataset (\~\$20-30), successful run (\~\$1.40), database load time (\~\$5-10), and storage costs (\~\$2-3).
+
 - The number of incomplete ETL runs before your final run
+
+> \> 10 incomplete runs
+
 - The size of the resulting database and reasoning
+
+> Total: 7.28 GiB
+>
+> * contacts: 4.86 GiB (20.5M interaction records with full tweet details)
+> * interaction_scores: 355.12 MiB (aggregated user-pair scores)
+> * user_hashtags: 579.91 MiB (14M users with concatenated hashtag counts)
+> * user_info: 1.51 GiB (unique user screen_names and descriptions)
+>
+> Reasoning: Contacts is largest due to storing detailed interaction data. Aggregated tables are much smaller. Parquet compression achieved 99.3% reduction from 1TB raw JSON input.
+
 - The size and format of the backup
+
+>7.28 GiB in Apache Parquet format. Parquet provides columnar storage, excellent compression (99.3% from raw JSON), schema evolution support, splittability for parallel processing, and industry-standard compatibility.
+
 - Discuss the difficulties encountered
+
+>**O(N²) hashtag score calculation**: Initial design tried to precalculate all user-pair similarity scores via self-join. For 14M users, this required ~7.4TB memory causing repeated memory explosions. Solution: Changed to on-demand calculation, storing only per-user hashtags (580MB).
+>
+>**Foreign key constraints**: Initial schema had foreign keys from contacts to users table, causing 8+ hours load time. Removed all foreign keys and disabled indexes during bulk load, reducing time to 5 hours.
+>
+>**Skewed data distribution**: Popular users created unbalanced partitions. Solution: Increased shuffle partitions from 200 to 400 for better distribution.
+>
+>**Pre-written code quality**: Starter code had incomplete implementations, missing null checks, inefficient joins, and no checkpointing. Required extensive rewrites.
+>
+>**Resource configuration**: Initial 4GB executor memory caused frequent OOM errors during deduplication of 39M records. Increased to 8GB with 2GB overhead.
+
 - If you had multiple database schema iterations, did you have to rerun your ETL between schema iterations?
+
+>Yes. Had 3-4 schema iterations (added hashtag count format, changed interaction score formula, added screen_name/description to contacts, modified user_info timestamp logic). Each schema change required full ETL rerun on 1TB data because Parquet files contain transformed data, not raw source. Unlike databases where you can ALTER TABLE, must reprocess entire input through modified ETL logic. This contributed significantly to the >10 failed runs and >$50 total cost.
 
 ## Question 7: ETL considerations
 
