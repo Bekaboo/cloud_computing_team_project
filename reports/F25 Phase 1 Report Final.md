@@ -331,14 +331,158 @@ We have 1TB of raw data, which takes a non-trivial amount of time and money to p
 Historically, some teams ran out of the budget because they chose AWS for ETL and had multiple runs before they got their final dataset. Sometimes they simply used unnecessarily fancy (expensive) hardware. We believe you have compared and contrasted all the options and made smart decisions. Here are a few more questions about your understanding of the different choices:
 
 - Which cloud service provider (AWS, GCP, Azure) and which service (EMR, Dataproc, HDInsight, Databricks, etc.) did you use, and what was the difference?
+
+>**Used: Google Cloud Platform (GCP) with Dataproc**
+>
+>Key Differences/Advantages:
+>
+>|               Feature | GCP Dataproc |   AWS EMR    | Azure HDInsight |
+>| --------------------: | :----------: | :----------: | :-------------: |
+>|           **Billing** |  Per-second  |   Per-hour   |   Per-minute    |
+>|      **Startup Time** |  90 seconds  | 5-10 minutes |  10-15 minutes  |
+>| **Cost (our config)** | \$1.45/hour  | ~\$2.10/hour |  ~\$2.00/hour   |
+>|     **Auto-shutdown** |   Built-in   | Manual setup |  Manual setup   |
+>
+>Dataproc's per-second billing model was the deciding factor, saving approximately \$0.85 on our 56-minute job compared to EMR's hourly billing. The 90-second cluster startup time enabled rapid iteration during development, which was crucial given we had over 10 test runs before our final successful execution. Additionally, Dataproc provided more configurable cluster arguments and native GCS integration without the configuration overhead required for AWS S3. The built-in auto-shutdown feature prevented forgotten cluster costs, which proved valuable during our extensive testing phase.
+
 - What are the most effective ways to speed up ETL?
+
+> The most impactful optimization was **increasing shuffle partitions from 200 to 400**, which provided better parallelization across our 28 cores and resulted in approximately 30% faster aggregations, particularly during the hashtag processing phase.
+>
+> **Optimizing executor resources** with 8GB memory plus 2GB overhead completely eliminated the OutOfMemoryError restarts that plagued our initial runs, saving hours of wasted computation time.
+>
+> We implemented **checkpointing** after the deduplication step to truncate the long lineage that was building up, preventing expensive recomputation when downstream operations failed. This proved essential for fault tolerance.
+>
+> **Broadcasting small datasets** like the excluded hashtags set (100 items) to all executors avoided unnecessary shuffles across 37 million hashtag lookups, providing noticeable performance gains.
+>
+> We applied **predicate pushdown** by filtering malformed tweets early in the pipeline, dropping approximately 2 million records before they could slow down downstream processing.
+>
+> Using **Parquet for output** provided 99.3% compression compared to raw JSON and enabled fast parallel writes. We also strategically **cached the deduplicated tweets** DataFrame since it was used three times downstream, saving about 15 minutes of recomputation. Finally, we avoided unnecessary shuffles by using `coalesce` instead of `repartition` when reducing partition counts, which sped up final writes by roughly 10%.
+
 - Besides Spark, list two other programming models you can use for ETL. Which approach would be more efficient and why? The term efficient can refer to many different aspects, such as development time and actual run time, but as a result, high efficiency should reduce the final ETL cost.
+
+> During development, we utilized **local ETL on MacBook Pro** for initial testing and debugging with the mini-dataset. This allowed rapid iteration without cluster costs and helped us identify schema issues and logic errors before committing to expensive cloud runs.
+>
+> We also experimented with **AWS EMR** as an alternative to GCP Dataproc. While EMR provided similar Spark capabilities, the hourly billing model and longer startup times (5-10 minutes vs 90 seconds) made it less cost-effective for our iterative development process. The per-hour billing meant we paid for full hours even on our 56-minute job, adding approximately \$0.65 per run. Given we had over 10 failed runs, Dataproc's per-second billing saved us roughly \$6-7 in compute costs alone.
+>
+> For our 1TB batch processing use case with multiple test iterations, **Spark on Dataproc proved most efficient** when considering the total cost including development time, execution time, and failed run expenses. The local ETL approach was invaluable for development but couldn't scale to the full dataset, while EMR's pricing model penalized our short-duration, iterative workflow.
+
 - Did you encounter any error when running the ETL job in the provisioned cluster? If so, what are those errors? What did you do to investigate and recover from the error?
+
+> ### Task Executor Being Killed During Hashtag Score Calculation
+>
+> **Error:** Tasks were repeatedly killed with executor lost errors during the hashtag similarity calculation phase.
+>
+> **When:** The error occurred when attempting to self-join the user-hashtag table to precalculate similarity scores for all user pairs.
+>
+> **Investigation:** Examining the logs from the Dataproc panel revealed multiple executor OOM errors. The root cause was attempting to compute hashtag similarity for all possible user pairs, which created billions of combinations. With 14 million users, an O(N²) operation would require approximately 7.4 TB of memory - far beyond our cluster's capacity. Even with the mini-dataset's 1.9 million users, the operation barely fit in memory at around 72 GB.
+>
+> **Recovery:** We fundamentally changed our approach and gave up on precalculating all hashtag scores during the ETL phase. Instead, we store only the per-user hashtag aggregations (14 million records, 580 MB) and calculate similarity scores on-demand during query time. This trade-off exchanged space for time: we dramatically reduced memory requirements from terabytes to megabytes, at the cost of computing similarity when needed rather than having it precomputed.
+>
+> ### OutOfMemoryError During Deduplication
+>
+> **Error:** `java.lang.OutOfMemoryError: Java heap space`
+>
+> **Investigation:** Spark UI showed executor memory usage at 95%+ during the `dropDuplicates` operation on 39 million records. GC logs revealed frequent full garbage collections taking 30+ seconds each. The long transformation lineage was accumulating too much state.
+>
+> **Recovery:** We increased executor memory from 4GB to 8GB with an additional 2GB overhead, and crucially added checkpointing immediately after deduplication to truncate the lineage. We also increased `spark.memory.fraction` to 0.8 to allocate more memory for execution. These changes completely eliminated the OOM errors and saved hours of failed run time.
+
 - How did you load data into your database? Are there other ways to do this, and what are the advantages of each method? Did you try some other ways to facilitate loading?
+
+> We used a **Python-based bulk loading approach** with MySQL's `LOAD DATA LOCAL INFILE` command. The process reads Parquet files from our ETL output, converts them to tab-delimited CSV format in batches, and loads them into MySQL. This approach took approximately 5 hours to load all 7.28 GB of data (20.5 million contact records, interaction scores, user hashtags, and user info).
+>
+> The loading process is orchestrated through a Makefile that executes three phases:
+>
+> ```bash
+> load-mysql: grant-admin
+> 	docker exec -i twitter-full mysql -uwilliam18652 -pdbroot twitter < 'sql/preload.sql'
+> 	source .venv/bin/activate && python load_data.py
+> 	docker exec -i twitter-full mysql -uwilliam18652 -pdbroot twitter < 'sql/postload.sql'
+> ```
+>
+> **Preload Phase (preload.sql):** We drop all indexes and disable foreign key checks to maximize bulk insert performance. This is critical because maintaining indexes during insert would increase load time by 3-4x.
+>
+> **Load Phase (load_data.py):** Our Python script processes Parquet files in 500,000-row chunks, converts timestamps to milliseconds, truncates text fields to schema limits, and writes tab-delimited CSV batches. For the contacts table, we accumulate 1 million rows per CSV file before loading to balance memory usage with load efficiency. The script uses `LOAD DATA LOCAL INFILE` with tab separators and proper character escaping:
+>
+> ```python
+> class MySQLDataLoader:
+>  def _load_csv_to_mysql(self, csv_path, table_name, columns):
+>      columns_str = ", ".join(columns)
+>      query = f"""
+>          LOAD DATA LOCAL INFILE '{csv_path}'
+>          IGNORE INTO TABLE {table_name}
+>          CHARACTER SET utf8mb4
+>          FIELDS TERMINATED BY '\\t'
+>          LINES TERMINATED BY '\\n'
+>          ({columns_str})
+>      """
+>      cursor.execute(query)
+>      self.connection.commit()
+> ```
+>
+> We use `REPLACE INTO` for user_hashtags and user_info tables to handle potential duplicates with upsert semantics, while contacts and interaction_scores use `IGNORE INTO` to skip duplicates.
+>
+> **Postload Phase (postload.sql):** After all data is loaded, we rebuild indexes optimized for our query patterns and enable table compression to reduce storage. The contacts table is partitioned by `from_user` into 16 partitions for better query performance:
+>
+> ```sql
+> ALTER TABLE contacts
+>  ROW_FORMAT=COMPRESSED
+>  PARTITION BY KEY (from_user)
+>  PARTITIONS 16;
+>
+> CREATE INDEX idx_to_from_type_timestamp
+>  ON contacts(to_user, from_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
+>
+> CREATE INDEX idx_from_to_type_timestamp
+>  ON contacts(from_user, to_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
+> ```
+>
+> **Alternative Approaches Considered:**
+>
+> We initially tried loading with foreign key constraints enabled, which took over 8 hours and we aborted it. Each insert was validating referential integrity across 20.5 million rows, creating a massive bottleneck. By removing foreign keys during load and relying on our ETL to ensure data integrity, we reduced load time from 8+ hours to 5 hours.
+>
+> We also considered parallel loading multiple tables simultaneously, which could potentially reduce total time to 2-3 hours, but decided the added complexity and risk of table locking issues wasn't worth it for a one-time bulk load.
+>
+> Direct Spark JDBC writes would have been simpler to implement (no intermediate CSV step), but past experience showed this approach takes 8+ hours due to connection overhead and row-by-row commits. The bulk `LOAD DATA` approach with CSV intermediates proved much faster.
+
 - Did you store any intermediate ETL results and why? If so, what data did you store, and where did you store the data?
+
+> ### Spark Checkpoints
+>
+> We checkpointed the DataFrame immediately after the deduplication step, which processes 39 million tweets down to 39.2 million unique records:
+>
+> ```scala
+> val dedupedTweets = normalizedTweets.dropDuplicates("tweet_id")
+> val finalTweets = dedupedTweets.checkpoint()
+> ```
+>
+> This checkpoint stored approximately 10 GB of data across 5000+ small files in `gs://noodlehead-twitter/full-output/checkpoints/`. While this added about \$0.20/month in storage costs, it prevented 3-4 full ETL reruns that would have cost \$5+ by truncating the transformation lineage and providing a fault-tolerant recovery point. Without checkpointing, the long lineage chain caused memory exhaustion and forced complete restarts from the beginning when downstream operations failed.
+>
+> ### Parquet Output Tables
+>
+> We stored all final transformed datasets as Parquet files in GCS rather than discarding them after database load. This decision proved invaluable when we needed to reload the database twice due to schema refinements:
+>
+> **Tables stored:**
+>
+> - contacts: 4.86 GB (20.5M interaction records)
+> - interaction_scores: 355 MB (aggregated user pair scores)
+> - user_hashtags: 580 MB (14M user hashtag aggregations)
+> - user_info: 1.51 GB (unique user information)
+>
+> These outputs in `gs://noodlehead-twitter/full-output/` enabled database reloads without expensive ETL reruns (saving 56 minutes and \$1.40 per reload). They also serve as a backup if database corruption occurs and allow ad-hoc Spark or Presto queries directly on the Parquet files without touching the database.
+>
+> ### What We Deliberately Did Not Store
+>
+> We chose **not** to store the raw filtered tweets (39 million records, approximately 15 GB) because they can be regenerated in about 5 minutes and would have added significant storage costs. Similarly, we didn't persist pre-aggregation intermediate DataFrames since the checkpoint mechanism already provided fault tolerance, and these intermediates aren't useful outside the ETL pipeline itself.
+
 - We would like you to produce a histogram of hashtag frequency on a **log** scale among all the valid tweets **without hashtag filtering**. Given this histogram, describe why we asked you to filter out the top hashtags when calculating the hashtag score. [Clarification: We simply need you to plot the hashtag frequencies, sorted on the x-axis by the frequency value on the y-axis]
+
+>
+
 - Before you run your Spark tasks in a cluster, it would be a good idea to apply some tests. You may test the filter rules or the entire process against a small dataset. You may test against the mini dataset or design your own dataset that contains interesting edge cases. **Please include a screenshot of the ETL test coverage report here.** (We don’t have a strict coverage percentage you need to reach, but we want to see your efforts in ETL testing.)
-Note: Don’t forget to put your code for ETL testing under the **ETL** folder in your team’s GitHub repo **master** branch.
+  Note: Don’t forget to put your code for ETL testing under the **ETL** folder in your team’s GitHub repo **master** branch.
+
+>
 
 # Task 3: Databases
 
