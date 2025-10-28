@@ -46,6 +46,21 @@ const (
 	payloadBytesPerChar = 2
 )
 
+// Top-left position pattern
+var positionPatternTL = [][]int{
+	{1, 1, 1, 1, 1, 1, 1, 0},
+	{1, 0, 0, 0, 0, 0, 1, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0},
+	{1, 0, 1, 1, 1, 0, 1, 0},
+	{1, 0, 0, 0, 0, 0, 1, 0},
+	{1, 1, 1, 1, 1, 1, 1, 0},
+	{0, 0, 0, 0, 0, 0, 0, 0},
+}
+
+var positionPatternTR = subMatrixRot(positionPatternTL, 0, 0, positionPatternSize, rot270) // Top-right position pattern
+var positionPatternBL = subMatrixRot(positionPatternTL, 0, 0, positionPatternSize, rot90)  // Bottom-right position pattern
+
 // Skeleton for v1 matrix (21x21)
 //   - 0/1: structural pattern + padding to fit zigzag pattern
 //   - -1: empty space for payload
@@ -536,35 +551,36 @@ func inZigZagPadding(row, col, size int) bool {
 }
 
 // isValidQR checks if matrix contains valid QR structural patterns
+//
+// Only position pattern is considered, checking timing and alignment patterns
+// are not mandatory for a valid QR code
 func isValidQR(matrix [][]int) bool {
 	size := len(matrix)
 
-	var skeletonMatrix [][]int
-	switch size {
-	case v1Size:
-		skeletonMatrix = v1Matrix
-	case v2Size:
-		skeletonMatrix = v2Matrix
-	default:
-		panic(
-			fmt.Sprintf(
-				"Error checking possible QR matrix: unsupported matrix size: %d",
-				size,
-			),
-		)
+	// Check top-left position pattern
+	for row := range positionPatternSize {
+		for col := range positionPatternSize {
+			if matrix[row][col] != positionPatternTL[row][col] {
+				return false
+			}
+		}
 	}
 
-	// Check if given matrix matches skeleton matrix
-	for row := range size {
-		for col := range size {
-			// Skip padding for zigzag filling pattern, they are
-			// not part of the QR code spec although they are filled
-			// with 0 in the skeleton matrix
-			// Also skip payload area (element < 0)
-			if inZigZagPadding(row, col, size) || skeletonMatrix[row][col] < 0 {
-				continue
+	// Check top-right position pattern
+	startCol := size - positionPatternSize
+	for row := range positionPatternSize {
+		for col := startCol; col < size; col++ {
+			if matrix[row][col] != positionPatternTR[row][col-startCol] {
+				return false
 			}
-			if skeletonMatrix[row][col] != matrix[row][col] {
+		}
+	}
+
+	// Check below-left position pattern
+	startRow := size - positionPatternSize
+	for row := startRow; row < size; row++ {
+		for col := range positionPatternSize {
+			if matrix[row][col] != positionPatternBL[row-startRow][col] {
 				return false
 			}
 		}
