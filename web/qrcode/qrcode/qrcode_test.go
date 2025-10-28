@@ -480,10 +480,31 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 			2,
 		},
 		{
+			"A rot90",
+			"A",
+			rot90,
+			1,
+			2,
+		},
+		{
+			"A rot180",
+			"A",
+			rot180,
+			1,
+			2,
+		},
+		{
+			"A rot270",
+			"A",
+			rot270,
+			1,
+			2,
+		},
+		{
 			"Test rot180",
 			"Test",
 			rot180,
-			4, 
+			4,
 			7,
 		},
 		{
@@ -545,10 +566,12 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 				t.Fatalf("Failed to convert encoded hex to matrix: %v", err)
 				return
 			}
-			paddedMatrix := padMatrixForDecodeInput(
-				subMatrixRot(matrix, 0, 0, size, tt.rot),
-				tt.startRow,
-				tt.startCol,
+			paddedMatrix := subMatrixRot(
+				padMatrixForDecodeInput(matrix, tt.startRow, tt.startCol),
+				0,
+				0,
+				decodeInputMatrixSize,
+				tt.rot,
 			)
 			hexData := matrixToHex(paddedMatrix)
 
@@ -762,6 +785,10 @@ func TestSubMatrixRot(t *testing.T) {
 
 // padMatrixForDecodeInput is a helper function to create a padded 32x32 hex
 // string for testing
+//
+// NOTICE: the input origMatrix must not be rotated so that this function can
+// correctly fill random bits into the zigzag padding area to make the generated
+// input decode matrix more realistic
 func padMatrixForDecodeInput(origMatrix [][]int, startRow, startCol int) [][]int {
 	origSize := len(origMatrix)
 
@@ -774,11 +801,14 @@ func padMatrixForDecodeInput(origMatrix [][]int, startRow, startCol int) [][]int
 		paddedMatrix[i] = make([]int, decodeInputMatrixSize)
 	}
 
-	// For simplicity, we'll embed the QR code at top-left of a 32x32 matrix
 	for row := range decodeInputMatrixSize {
 		for col := range decodeInputMatrixSize {
-			if row >= startRow && row < startRow+origSize && col >= startCol && col < startCol+origSize {
-				paddedMatrix[row][col] = origMatrix[row-startRow][col-startCol]
+			origRow := row - startRow
+			origCol := col - startCol
+			// Only fill from original matrix if index is in the
+			// payload area of the original matrix
+			if origRow >= 0 && origRow < origSize && origCol >= 0 && origCol < origSize && !inZigZagPadding(origRow, origCol, origSize) {
+				paddedMatrix[row][col] = origMatrix[origRow][origCol]
 			} else {
 				// Random padding (alternating pattern for simplicity)
 				paddedMatrix[row][col] = (row + col) % 2

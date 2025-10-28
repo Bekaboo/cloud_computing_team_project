@@ -525,6 +525,16 @@ func subMatrixRot(matrix [][]int, startRow, startCol, size int, rot rotationDire
 	return subMatrix
 }
 
+// inZigZagPadding checks if the given position is inside zigzag padding area
+//
+// Zigzag paddings areas are two small short line to the right of the top-left
+// and bottom-right position patterns not used for payload nor structural
+// patterns with height = 8 (same as position pattern edge size)
+func inZigZagPadding(row, col, size int) bool {
+	return col == positionPatternSize &&
+		(row >= 0 && row < positionPatternSize || row >= size-positionPatternSize && row < size)
+}
+
 // isValidQR checks if matrix contains valid QR structural patterns
 func isValidQR(matrix [][]int) bool {
 	size := len(matrix)
@@ -550,11 +560,8 @@ func isValidQR(matrix [][]int) bool {
 			// Skip padding for zigzag filling pattern, they are
 			// not part of the QR code spec although they are filled
 			// with 0 in the skeleton matrix
-			if col == positionPatternSize && (row < positionPatternSize || row >= size-positionPatternSize) {
-				continue
-			}
-			// Skip payload area (< 0)
-			if skeletonMatrix[row][col] < 0 {
+			// Also skip payload area (element < 0)
+			if inZigZagPadding(row, col, size) || skeletonMatrix[row][col] < 0 {
 				continue
 			}
 			if skeletonMatrix[row][col] != matrix[row][col] {
