@@ -192,7 +192,7 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if msg, ok := result["message"].(string); ok && msg != "SUCCESS" {
+	if msg, ok := result["message"].(string); ok && msg != "Success" {
 		http.Error(
 			w,
 			fmt.Sprintf(
