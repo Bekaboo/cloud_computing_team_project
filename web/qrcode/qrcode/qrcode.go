@@ -484,6 +484,9 @@ func hexToMatrix(hexData string, size int) ([][]int, error) {
 
 // findQR locates and extracts QR code from 32x32 matrix
 func findQR(matrix [][]int) ([][]int, error) {
+	// First decode matrix
+	logisticMap(matrix)
+
 	// Brute-force: try both version sizes, all rotations and all positions
 	for _, size := range []int{v1Size, v2Size} {
 		// Check cases when rotation = 0, 90, 180, 270 degrees
@@ -491,7 +494,6 @@ func findQR(matrix [][]int) ([][]int, error) {
 			for startRow := 0; startRow <= decodeInputMatrixSize-size; startRow++ {
 				for startCol := 0; startCol <= decodeInputMatrixSize-size; startCol++ {
 					qr := subMatrixRot(matrix, startRow, startCol, size, rotation)
-					logisticMap(qr)
 					if isValidQR(qr) {
 						return qr, nil
 					}
