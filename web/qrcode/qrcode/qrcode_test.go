@@ -431,8 +431,6 @@ func TestEncodeTooLong(t *testing.T) {
 	}
 }
 
-// TODO: add decode tests
-
 func TestDecodePayload(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -461,6 +459,136 @@ func TestDecodePayload(t *testing.T) {
 			result := decodePayload(tt.payload)
 			if result != tt.expected {
 				t.Errorf("Expected '%s', got '%s'", tt.expected, result)
+			}
+		})
+	}
+}
+
+func TestEncodeDecodeRoundTrip(t *testing.T) {
+	tests := []struct {
+		name     string
+		text     string
+		rot      rotationDirection
+		startRow int // First row of the embedded QR code matrix in the input matrix for decoding
+		startCol int // First col of the embedded QR code matrix in the input matrix for decoding
+	}{
+		{
+			"A rot0",
+			"A",
+			rot0,
+			1,
+			2,
+		},
+		{
+			"A rot90",
+			"A",
+			rot90,
+			1,
+			2,
+		},
+		{
+			"A rot180",
+			"A",
+			rot180,
+			1,
+			2,
+		},
+		{
+			"A rot270",
+			"A",
+			rot270,
+			1,
+			2,
+		},
+		{
+			"Test rot180",
+			"Test",
+			rot180,
+			4,
+			7,
+		},
+		{
+			"CC Team rot270",
+			"CC Team",
+			rot270,
+			3,
+			1,
+		},
+		{
+			"Hello World! rot90",
+			"Hello World!",
+			rot90,
+			0,
+			8,
+		},
+		{
+			"1234567890 rot270",
+			"1234567890",
+			rot270,
+			9,
+			3,
+		},
+		{
+			"CC Team is cool rot180",
+			"CC Team is cool",
+			rot180,
+			4,
+			0,
+		},
+		{
+			"The quick brown fox rot90",
+			"The quick brown fox",
+			rot90,
+			5,
+			1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// Encode
+			encoded, err := Encode(tt.text)
+			if err != nil {
+				t.Fatalf("Encode failed: %v", err)
+			}
+
+			// Size of the QR code matrix that contains the input
+			// text
+			size := v1Size
+			if len(tt.text) > maxV1MessageLength {
+				size = v2Size
+			}
+
+			// Convert encoded (logistic-mapped) hex back to the encoded matrix,
+			// then decode to get the actual QR code matrix
+			//
+			// We will then create a simple 32x32 matrix with QR
+			// code embedded to simulate the decode scenario
+			qrMatrix := hexToMatrix(encoded, size)
+			logisticMap(qrMatrix)
+
+			paddedMatrix := subMatrixRot(
+				padMatrixForDecodeInput(qrMatrix, tt.startRow, tt.startCol),
+				0,
+				0,
+				decodeInputMatrixSize,
+				tt.rot,
+			)
+			logisticMap(paddedMatrix)
+			hexData := matrixToHex(paddedMatrix)
+
+			// Decode
+			decoded, err := Decode(hexData)
+			if err != nil {
+				t.Fatalf("Decode failed: %v", err)
+			}
+
+			if decoded != tt.text {
+				t.Errorf(
+					"Round trip failed.\nInput:   '%s'\nDecoded: '%s'",
+					tt.text,
+					decoded,
+				)
 			}
 		})
 	}
@@ -649,4 +777,40 @@ func TestSubMatrixRot(t *testing.T) {
 			}
 		})
 	}
+}
+
+// padMatrixForDecodeInput is a helper function to create a padded 32x32 hex
+// string for testing
+//
+// NOTICE: the input origMatrix must not be rotated so that this function can
+// correctly fill random bits into the zigzag padding area to make the generated
+// input decode matrix more realistic
+func padMatrixForDecodeInput(origMatrix [][]int, startRow, startCol int) [][]int {
+	origSize := len(origMatrix)
+
+	if origSize+startRow > decodeInputMatrixSize || origSize+startCol > decodeInputMatrixSize {
+		panic("Cannot embed orig matrix to decode input matrix within boundary")
+	}
+
+	paddedMatrix := make([][]int, decodeInputMatrixSize)
+	for i := range decodeInputMatrixSize {
+		paddedMatrix[i] = make([]int, decodeInputMatrixSize)
+	}
+
+	for row := range decodeInputMatrixSize {
+		for col := range decodeInputMatrixSize {
+			origRow := row - startRow
+			origCol := col - startCol
+			// Only fill from original matrix if index is in the
+			// payload area of the original matrix
+			if origRow >= 0 && origRow < origSize && origCol >= 0 && origCol < origSize && !inZigZagPadding(origRow, origCol, origSize) {
+				paddedMatrix[row][col] = origMatrix[origRow][origCol]
+			} else {
+				// Random padding (alternating pattern for simplicity)
+				paddedMatrix[row][col] = (row + col) % 2
+			}
+		}
+	}
+
+	return paddedMatrix
 }
