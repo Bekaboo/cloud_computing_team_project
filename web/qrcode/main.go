@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/qrcode/qrcode"
 )
@@ -98,6 +99,15 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
+	timestampInt, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		http.Error(
+			w,
+			fmt.Sprintf("Error handling qrcode decode request: timestamp is not a valid number: %v", err),
+			http.StatusBadRequest,
+		)
+		return
+	}
 
 	decodedQRCode, err := qrcode.Decode(data)
 	if err != nil {
@@ -113,7 +123,7 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 	// authentication
 	jsonData, err := json.Marshal(map[string]any{
 		"team_name":      teamName,
-		"timestamp":      timestamp,
+		"timestamp":      timestampInt,
 		"decoded_qrcode": decodedQRCode,
 	})
 	if err != nil {
@@ -182,7 +192,7 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if msg, ok := result["message"].(string); ok && msg != "SUCCESS" {
+	if msg, ok := result["message"].(string); ok && msg != "Success" {
 		http.Error(
 			w,
 			fmt.Sprintf(
