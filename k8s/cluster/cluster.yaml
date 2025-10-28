@@ -1,7 +1,7 @@
 apiVersion: kops.k8s.io/v1alpha2
 kind: Cluster
 metadata:
-  name: blockchain.k8s.local
+  name: qrcode.k8s.local
 spec:
   awsLoadBalancerController:
     enabled: true
@@ -300,7 +300,7 @@ spec:
   cloudLabels:
     project: twitter-phase-1
     team: NoodleHead
-    service: blockchain
+    service: qrcode
   cloudProvider: aws
   cloudConfig:
     awsEBSCSIDriver:
@@ -333,8 +333,8 @@ spec:
   kubernetesApiAccess:
     - 0.0.0.0/0
   kubernetesVersion: 1.30.14
-  masterInternalName: api.internal.blockchain.k8s.local
-  masterPublicName: api.blockchain.k8s.local
+  masterInternalName: api.internal.qrcode.k8s.local
+  masterPublicName: api.qrcode.k8s.local
   # metrics-server enables us to monitor pod/node resource consumption
   # by using kubectl top pod / kubectl top node
   metricsServer:
