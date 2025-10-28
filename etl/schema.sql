@@ -14,9 +14,8 @@ CREATE TABLE user_info (
     PRIMARY KEY (user_id)
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_unicode_ci;
-
-CREATE INDEX idx_screen_name ON user_info(screen_name(50));
+COLLATE=utf8mb4_unicode_ci
+ROW_FORMAT=DYNAMIC;
 
 -- ================================================================
 -- 2. CONTACTS Table
@@ -35,12 +34,16 @@ CREATE TABLE contacts (
     PRIMARY KEY (from_user, tweet_id)
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_unicode_ci;
+COLLATE=utf8mb4_unicode_ci
+ROW_FORMAT=COMPRESSED
+PARTITION BY KEY (from_user)
+PARTITIONS 16;
 
-CREATE INDEX idx_from_user ON contacts(from_user);
-CREATE INDEX idx_from_to_type ON contacts(from_user, to_user, contact_type);
-CREATE INDEX idx_from_timestamp_id ON contacts(from_user, tweet_timestamp DESC, tweet_id DESC);
-CREATE INDEX idx_from_type_timestamp ON contacts(from_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
+-- Optimizes: WHERE to_user = ? AND from_user IN (...) AND contact_type IN (?, ?)
+CREATE INDEX idx_to_from_type_timestamp ON contacts(to_user, from_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
+
+-- Optimizes: WHERE from_user = ? AND to_user IN (...) AND contact_type IN (?, ?)
+CREATE INDEX idx_from_to_type_timestamp ON contacts(from_user, to_user, contact_type, tweet_timestamp DESC, tweet_id DESC);
 
 -- ================================================================
 -- 3. INTERACTION_SCORES Table
@@ -53,10 +56,13 @@ CREATE TABLE interaction_scores (
     PRIMARY KEY (from_user, to_user)
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_unicode_ci;
+COLLATE=utf8mb4_unicode_ci
+ROW_FORMAT=DYNAMIC
+PARTITION BY KEY (from_user)
+PARTITIONS 16;
 
-CREATE INDEX idx_to_user ON interaction_scores(to_user);
-CREATE INDEX idx_score ON interaction_scores(interaction_score DESC);
+-- Optimizes: WHERE from_user IN (...) AND to_user = ? (reverse direction lookup)
+CREATE INDEX idx_to_user ON interaction_scores(to_user, from_user);
 
 -- ================================================================
 -- 4. USER_HASHTAGS Table
@@ -68,4 +74,5 @@ CREATE TABLE user_hashtags (
     PRIMARY KEY (user_id)
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
-COLLATE=utf8mb4_unicode_ci;
+COLLATE=utf8mb4_unicode_ci
+ROW_FORMAT=DYNAMIC;
