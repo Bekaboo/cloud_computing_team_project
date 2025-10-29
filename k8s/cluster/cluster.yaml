@@ -1,13 +1,13 @@
 apiVersion: kops.k8s.io/v1alpha2
 kind: Cluster
 metadata:
-  name: cluster.k8s.local
+  name: qrcode.k8s.local
 spec:
   awsLoadBalancerController:
     enabled: true
   certManager:
     enabled: true
-  # sshKeyName: sshKeyNameWithoutPemExtension
+  sshKeyName: noodlehead-phase1
   additionalPolicies:
     # These policies allow the AWS Load Balancer Controller to provision ELB
     # and allow the storage driver to provision volumes from snapshots
@@ -283,6 +283,16 @@ spec:
                 "Resource": "*"
               }
         ]
+    master: |
+      [
+            {
+                "Effect": "Allow",
+                "Action": [
+                    "elasticloadbalancing:*"
+                ],
+                "Resource": "*"
+            }
+      ]  
   # kubectl API server is exposed through a load balancer, so that in case
   # of a master node replacement, the API endpoint would remain the same
   # even if the public DNS of the master instance has changed
@@ -298,11 +308,14 @@ spec:
   # These labels would be applied to the EC2 instances, EBS volumes and
   # API load balancer
   cloudLabels:
-    Project: twitter-phase-1
+    project: twitter-phase-1
+    team: NoodleHead
+    service: qrcode
   cloudProvider: aws
   cloudConfig:
     awsEBSCSIDriver:
       managed: false
+  configBase: s3://kops-state-store-pfgxngue/blockchain.k8s.local
   # etcd is a high-available distributed key-value store that Kubernetes uses
   # to store its cluster data. Here we need to specify volume type to gp2
   etcdClusters:
@@ -330,8 +343,8 @@ spec:
   kubernetesApiAccess:
     - 0.0.0.0/0
   kubernetesVersion: 1.30.14
-  masterInternalName: api.internal.cluster.k8s.local
-  masterPublicName: api.cluster.k8s.local
+  masterInternalName: api.internal.qrcode.k8s.local
+  masterPublicName: api.qrcode.k8s.local
   # metrics-server enables us to monitor pod/node resource consumption
   # by using kubectl top pod / kubectl top node
   metricsServer:
