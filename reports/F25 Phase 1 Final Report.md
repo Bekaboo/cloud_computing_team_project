@@ -1684,301 +1684,395 @@ In this phase, you serve read-only requests from tens of GBs of processed data. 
 
 - Would your design work as well if the quantity of data was 10 times larger? What about 100x? Why or why not? (Assume you get a proportional amount of machines.)
 
-### 10x Data Scale (10TB dataset)
+> 10x Data Scale (10TB dataset)
+> 
 
-**Our design would handle 10x data growth reasonably well with proportional machine scaling**, though some architectural adjustments would be necessary.
+> **Our design would handle 10x data growth reasonably well with proportional machine scaling**, though some architectural adjustments would be necessary.
+> 
 
-**What Would Work:**
+> **What Would Work:**
 Our stateless microservice architecture inherently supports horizontal scaling. With 10x more machines, we could maintain similar per-instance workloads by distributing requests across more pods using Kubernetes Horizontal Pod Autoscaler. Our current setup using AWS m6g instances with ARM64 architecture provides cost-effective scaling potential. The use of path-based routing through Application Load Balancer allows us to add backend pods seamlessly without changing the frontend routing logic.
+> 
 
-**Emerging Challenges:**
+> **Emerging Challenges:**
 The MySQL database would become a significant bottleneck at 10x scale. Our current single-instance database design lacks read replicas or sharding, meaning database queries would take proportionally longer even with better indexing. Network bandwidth consumption would increase substantially - our current ALB might need upgrading to handle the increased connection volume. Pod scheduling and resource allocation in Kubernetes would require more sophisticated strategies, potentially needing multiple node pools or instance types to optimize cost versus performance trade-offs.
+> 
 
-**Required Modifications:**
+> **Required Modifications:**
 We would need to implement database read replicas to distribute query load across multiple MySQL instances, with writes going to a primary and reads distributed to replicas. Adding a caching layer (Redis or Memcached) would be essential to reduce database pressure for frequently accessed data. We would need to partition our dataset geographically or by user ID ranges to enable more efficient querying. Our ETL pipeline would need parallelization improvements to process the larger dataset within acceptable timeframes on GCP.
+> 
 
-### 100x Data Scale (100TB dataset)
+> 100x Data Scale (100TB dataset)
+> 
 
-**At 100x scale, our current design would face fundamental limitations** requiring architectural redesign beyond simple horizontal scaling.
+> **At 100x scale, our current design would face fundamental limitations** requiring architectural redesign beyond simple horizontal scaling.
+> 
 
-**Critical Bottlenecks:**
+> **Critical Bottlenecks:**
 A single MySQL instance, even with read replicas, cannot efficiently handle 100TB of data. Query performance would degrade significantly despite indexing, as index sizes would exceed memory capacity causing excessive disk I/O. Our current table schema designed for GB-scale data lacks the partitioning strategy needed for TB-scale efficient queries. The ETL pipeline would become prohibitively expensive and time-consuming without massive parallelization and distributed computing framework optimization.
+> 
 
-**Necessary Architectural Changes:**
+> **Necessary Architectural Changes:**
 Database sharding would become mandatory - we would need to partition data across multiple MySQL instances based on user ID, timestamp, or geographic region, with each shard handling a subset of the total data. Implementing a distributed caching layer with Redis Cluster would be essential, caching not just query results but also precomputed aggregations to avoid hitting the database for common queries. We would need to transition from simple load balancing to a service mesh (like Istio) to handle the complexity of routing requests to the correct database shards. Data archiving strategies would be crucial - moving older, less frequently accessed tweets to cold storage (S3 Glacier) while keeping recent data in the hot tier. Our Kubernetes cluster would require multi-region deployment with geo-distributed data centers to reduce latency and provide redundancy.
+> 
 
-**Cost and Operational Implications:**
+> **Cost and Operational Implications:**
 The infrastructure cost would scale superlinearly, not linearly, because we would need additional components (caching, sharding coordination, monitoring) beyond simple machine multiplication. Operational complexity would increase dramatically - managing multiple database shards, cache invalidation strategies, and ensuring data consistency across distributed systems requires sophisticated DevOps practices. We would need dedicated monitoring and observability tools (Prometheus, Grafana, distributed tracing) to identify performance bottlenecks across the complex distributed system.
-
+> 
 - Would your design work if your web service also implemented insert/update (PUT) requests? Why or why not?
 
-**Our current read-only architecture would require substantial modifications to support write operations**, but it is achievable with careful design considerations.
+> **Our current read-only architecture would require substantial modifications to support write operations**, but it is achievable with careful design considerations.
+> 
 
-### Current Architecture Limitations
+> Current Architecture Limitations
+> 
 
-**Read-Only Optimization:**
+> **Read-Only Optimization:**
 Our current design is optimized for read operations with assumptions that data is immutable after ETL processing. We can aggressively cache query results without worrying about cache invalidation. Our MySQL indexes are designed purely for efficient SELECT queries without considering write performance impact. The database lacks mechanisms for handling concurrent writes, transaction isolation, or conflict resolution.
+> 
 
-**Missing Write Infrastructure:**
+> **Missing Write Infrastructure:**
 We have no write-ahead logging or transaction management system to ensure data durability and consistency during failures. There is no mechanism for handling concurrent updates to the same tweet - what happens if two users try to update the same tweet simultaneously? Our current ETL-centric workflow assumes bulk data loading, not continuous incremental updates. We lack audit logging to track who changed what and when, which is critical for user-generated content systems.
+> 
 
-### Required Modifications for Write Support
+> Required Modifications for Write Support
+> 
 
-**Database Layer Changes:**
+> **Database Layer Changes:**
 We would need to implement proper transaction isolation levels in MySQL to handle concurrent reads and writes without data corruption. Adding write-ahead logging (WAL) would ensure durability - if a server crashes during a write, we can replay the log to recover the data. Creating separate connection pools for read and write operations would prevent write queries from blocking read performance. We would need to redesign indexes to balance read and write performance - some indexes that accelerate reads significantly slow down writes, requiring careful trade-off analysis.
+> 
 
-**Cache Invalidation Strategy:**
+> **Cache Invalidation Strategy:**
 This becomes the most complex challenge with writes. We would need to implement cache invalidation mechanisms that remove or update cached data when the underlying data changes. Options include time-based expiration (cache entries expire after a fixed duration), write-through caching (writes update both database and cache simultaneously), or event-driven invalidation (database publishes change events that trigger cache updates). The challenge is maintaining consistency - ensuring users never see stale data after an update.
+> 
 
-**API Design and Validation:**
+> **API Design and Validation:**
 PUT endpoints would require robust input validation to prevent injection attacks and data corruption. We would need authentication and authorization - not everyone should be able to update any tweet. Implementing idempotency is crucial - if a client sends the same PUT request twice due to network retry, it should not create duplicate or corrupted data. We would need rate limiting to prevent abuse - limiting how many updates a single user can perform per time period.
+> 
 
-**Consistency and Conflict Resolution:**
+> **Consistency and Conflict Resolution:**
 Deciding between strong consistency (every read sees the most recent write but may increase latency) versus eventual consistency (reads might temporarily see old data but system remains highly available). Implementing conflict resolution strategies for concurrent updates - last-write-wins, version vectors, or application-specific merge logic. Adding distributed locking or optimistic concurrency control to coordinate updates across multiple servers.
+> 
 
-### Performance and Scalability Impact
+> Performance and Scalability Impact
+> 
 
-**Write Throughput Challenges:**
+> **Write Throughput Challenges:**
 Write operations are inherently more expensive than reads because they require disk I/O, index updates, and potentially distributed coordination. Our current 40,000 RPS read performance would likely drop significantly if a substantial percentage became writes. Database replication lag would become a concern - writes go to the primary database and replicate to read replicas, creating a window where different replicas have different data versions.
+> 
 
-**Scaling Write Operations:**
+> **Scaling Write Operations:**
 Vertical scaling (larger database instances) helps only up to a point before requiring horizontal scaling through sharding. Write-heavy workloads might require a different database technology - considering NoSQL databases like Cassandra or MongoDB that are optimized for distributed writes. Implementing a message queue (Kafka, RabbitMQ) to buffer write requests would protect the database from traffic spikes and enable asynchronous processing.
+> 
 
-### Conclusion on Write Support
+> Conclusion on Write Support
+> 
 
-Adding write support is definitely feasible but transforms the system architecture significantly. The complexity shift from a stateless read-only service to a stateful read-write system requires careful consideration of consistency, durability, concurrency, and performance trade-offs. The decision depends on write workload characteristics - if writes are infrequent (0.1% of traffic), simpler solutions work; if writes are common (20%+ of traffic), more sophisticated distributed database architecture becomes necessary. Our current design would work as a foundation, but the database layer, caching strategy, and API design would need fundamental rearchitecting rather than incremental modifications.
+> Adding write support is definitely feasible but transforms the system architecture significantly. The complexity shift from a stateless read-only service to a stateful read-write system requires careful consideration of consistency, durability, concurrency, and performance trade-offs. The decision depends on write workload characteristics - if writes are infrequent (0.1% of traffic), simpler solutions work; if writes are common (20%+ of traffic), more sophisticated distributed database architecture becomes necessary. Our current design would work as a foundation, but the database layer, caching strategy, and API design would need fundamental rearchitecting rather than incremental modifications.
+> 
 
 ## Question 15: Postmortem
 
 - How did you set up your local development environment? Did you install the databases locally on your machines to experiment? Did you test all programs before running them on your Kubernetes cluster on the cloud?
 
-### Development Machine Configuration
+> Development Machine Configuration
+> 
 
-**Local Development Approach:**
+> **Local Development Approach:**
 We established a comprehensive local development environment that mirrored our cloud deployment as closely as possible. Each team member set up their development machine with Go 1.21, Docker Desktop, kubectl, and AWS CLI to ensure consistency across the team. We used VSCode with Remote-SSH extension for seamless development workflow, allowing us to edit code locally while testing on remote instances when needed.
+> 
 
-**Docker-First Development:**
+> **Docker-First Development:**
 Rather than installing databases and services directly on our laptops, we adopted a Docker-first approach. For the blockchain and QR code services, we ran containerized versions locally using `docker run` with environment variables matching our production configuration. This approach eliminated "works on my machine" problems because the local Docker environment exactly matched what would run in Kubernetes. We created docker-compose files for complex multi-service testing scenarios, allowing us to spin up entire service stacks with dependencies.
+> 
 
-**Database Testing Strategy:**
+> **Database Testing Strategy:**
 For MySQL development, we initially experimented with local installations on development machines to design the schema and test queries. However, we quickly transitioned to using Docker containers running MySQL to maintain version consistency and simplify setup across team members. We used docker volumes to persist data between container restarts during development, avoiding the need to reload test data repeatedly. For testing against larger datasets, we created a separate testing cluster on AWS with a smaller data subset rather than attempting to work with full-scale data locally.
+> 
 
-**Pre-Cloud Testing Rigor:**
+> **Pre-Cloud Testing Rigor:**
 We adopted a strict policy of testing all code thoroughly before deploying to Kubernetes. Every microservice endpoint was tested locally using curl commands and Postman to verify request/response formats. Docker images were built and run locally first to catch Dockerfile errors and runtime issues before pushing to ECR. We ran unit tests locally using `go test` before committing code, ensuring the CI/CD pipeline wouldn't fail on basic issues. For integration testing, we used docker-compose to simulate multi-service interactions locally before deploying to the cluster.
+> 
 
-**Challenges and Lessons:**
+> **Challenges and Lessons:**
 The biggest challenge was resource limitations on local machines - running multiple containers and MySQL with significant data consumed considerable memory and CPU. We learned to use smaller data samples locally (mini dataset with 50 files instead of the full dataset) to make local testing feasible. Another lesson was the importance of maintaining parity between local and production environments - when we discovered differences in behavior between Docker Desktop on macOS and the Linux containers in Kubernetes, we started using Linux VMs for local testing in critical cases.
-
+> 
 - Did you attempt to generate a load to test your system on your own? If so, how? And why
 
-Yes, We Conducted Extensive Load Testing
+> Yes, We Conducted Extensive Load Testing
+> 
 
-**Motivation for Self-Testing:**
+> **Motivation for Self-Testing:**
 We generated load to test our system before official Sail platform submissions to avoid wasting submission attempts on configurations that would obviously fail. Load testing helped us identify performance bottlenecks (CPU, memory, network, database) and optimize resource allocation. We wanted to validate that our system could sustain target RPS (40,000 for blockchain) before incurring cloud costs for a full deployment. Self-testing also allowed us to compare different configurations (pod counts, instance types, web frameworks) objectively using the same load testing methodology.
+> 
 
-**Load Testing Tools and Methods:**
+> **Load Testing Tools and Methods:**
 We primarily used Apache Bench (ab) and wrk for generating HTTP load because they are simple, reliable, and provide detailed latency distribution metrics. For the blockchain service, we ran commands like `ab -n 100000 -c 100 http://<load-balancer-dns>/blockchain?cc=<encoded-data>` to simulate 100 concurrent connections sending 100,000 requests. We used wrk for more sophisticated scenarios requiring custom Lua scripts to vary request parameters and simulate realistic traffic patterns. For sustained load testing, we deployed load generators on separate AWS EC2 instances to avoid network bottlenecks from local machines.
+> 
 
-**Testing Methodology:**
+> **Testing Methodology:**
 We conducted incremental load testing, starting with low concurrency (10 connections) and gradually increasing to identify the breaking point where error rates spike or latency becomes unacceptable. We ran tests for extended durations (5-10 minutes) to identify memory leaks or performance degradation over time that wouldn't appear in short burst tests. Between tests, we monitored CPU, memory, and network metrics using `kubectl top pods` and CloudWatch to correlate performance drops with resource exhaustion. We tested different pod scaling configurations (5, 10, 15, 20 pods) to find the optimal balance between performance and cost.
+> 
 
-**Key Insights from Load Testing:**
+> **Key Insights from Load Testing:**
 We discovered that our initial blockchain service implementation had a bottleneck in RSA signature verification that limited throughput to ~15,000 RPS regardless of pod count, leading us to optimize the crypto operations. Load testing revealed that our Application Load Balancer had connection limits that required configuration tuning to handle high concurrent connections. We found that CPU utilization patterns differed significantly between x86 and ARM64 instances for the same workload, informing our decision to standardize on m6g instances. Database connection pool sizing was critical - too few connections caused queuing delays, too many exhausted database resources.
+> 
 
-**Comparison with Sail Platform:**
+> **Comparison with Sail Platform:**
 Our self-testing results were generally consistent with Sail platform metrics, validating our methodology. Differences we noticed were typically due to network latency variations between our load generators and Sail's testing infrastructure. The confidence gained from self-testing allowed us to iterate much faster than if we relied solely on Sail platform submissions with their inherent latency and cost.
-
+> 
 - Describe an alternative design to your system that you wish you had time or budget to try.
 
-### Serverless Architecture with Lambda and DynamoDB
+> Serverless Architecture with Lambda and DynamoDB
+> 
 
-**Design Overview:**
+> **Design Overview:**
 Instead of managing Kubernetes clusters and MySQL databases, we considered a fully serverless architecture using AWS Lambda for compute and DynamoDB for storage. API Gateway would handle request routing and throttling, Lambda functions would execute our business logic on-demand, and DynamoDB would provide scalable, managed NoSQL storage. This would eliminate all server management overhead - no Kubernetes configuration, no pod scheduling, no cluster upgrades.
+> 
 
-**Potential Advantages:Operational simplicity** - no infrastructure management, patches, or scaling configuration. AWS handles all operational concerns. **Cost efficiency** - pay only for actual request processing time, not idle server capacity. For variable traffic patterns, this could dramatically reduce costs compared to maintaining always-on cluster capacity. **Automatic scaling** - Lambda scales automatically from zero to thousands of concurrent executions without manual intervention or configuration. DynamoDB auto-scaling handles storage and throughput adjustments transparently. **Built-in high availability** - Lambda and DynamoDB are inherently multi-AZ without us configuring replication. **Faster deployment** - pushing a new Lambda function takes seconds compared to full Kubernetes deployment cycles.
+> **Potential Advantages:Operational simplicity** - no infrastructure management, patches, or scaling configuration. AWS handles all operational concerns. **Cost efficiency** - pay only for actual request processing time, not idle server capacity. For variable traffic patterns, this could dramatically reduce costs compared to maintaining always-on cluster capacity. **Automatic scaling** - Lambda scales automatically from zero to thousands of concurrent executions without manual intervention or configuration. DynamoDB auto-scaling handles storage and throughput adjustments transparently. **Built-in high availability** - Lambda and DynamoDB are inherently multi-AZ without us configuring replication. **Faster deployment** - pushing a new Lambda function takes seconds compared to full Kubernetes deployment cycles.
+> 
 
-**Implementation Challenges:Cold start latency** - Lambda functions experience startup delay when invoked after being idle, potentially adding 100-500ms latency that could impact our RPS targets. We would need to implement function warming strategies. **Computational limits** - Lambda has execution time limits (15 minutes) and memory limits (10GB) that might constrain complex queries or large data processing. **Database migration complexity** - converting our relational MySQL schema to DynamoDB's NoSQL model would require significant redesign. Queries that rely on complex JOINs would need application-level implementation or denormalization. **Vendor lock-in** - this design ties us heavily to AWS services, making it difficult to migrate to other cloud providers. Our current Kubernetes approach is more portable.
+> **Implementation Challenges:Cold start latency** - Lambda functions experience startup delay when invoked after being idle, potentially adding 100-500ms latency that could impact our RPS targets. We would need to implement function warming strategies. **Computational limits** - Lambda has execution time limits (15 minutes) and memory limits (10GB) that might constrain complex queries or large data processing. **Database migration complexity** - converting our relational MySQL schema to DynamoDB's NoSQL model would require significant redesign. Queries that rely on complex JOINs would need application-level implementation or denormalization. **Vendor lock-in** - this design ties us heavily to AWS services, making it difficult to migrate to other cloud providers. Our current Kubernetes approach is more portable.
+> 
 
-**Why We Didn't Pursue This:**
+> **Why We Didn't Pursue This:**
 The primary constraint was **time** - learning DynamoDB's data modeling, Lambda's execution model, and debugging serverless architectures would consume time we needed for implementing the required three microservices. **Project requirements** - the assignment specifically required Kubernetes deployment and MySQL database, making serverless ineligible. **Uncertainty about performance** - we weren't confident serverless could meet our 40,000 RPS target with acceptable latency, especially given cold start concerns. **Budget visibility** - serverless pricing is more complex to predict than fixed instance costs, risking budget overruns.
+> 
 
-**Future Exploration:**
+> **Future Exploration:**
 For a real-world production system beyond this course, we would seriously consider serverless for services with variable traffic patterns. The operational benefits and potential cost savings make it attractive for startup scenarios. We might adopt a hybrid approach - using serverless for less performance-critical services while keeping high-throughput services on Kubernetes. We would prototype both architectures early to compare actual performance and costs empirically rather than theoretically.
-
+> 
 - Which were the toughest roadblocks that your team faced in Phase 1?
 
-### Roadblock: Balancing Performance Optimization with Budget Constraints
+> Roadblock: Balancing Performance Optimization with Budget Constraints
+> 
 
-**The Problem:**
+> **The Problem:**
 We faced constant tension between achieving performance targets (40,000 RPS) and staying within our strict budget constraint ($0.70/hour). Adding more pods or larger instance types improved performance but quickly exhausted our budget. We discovered that our initial approach of maximizing pod count didn't always yield proportional performance improvements due to resource contention. ARM64 instances (m6g) offered better cost-efficiency but introduced compatibility concerns with some libraries and debugging tools. Testing different configurations was expensive because each iteration required deploying the full cluster, running load tests, and collecting metrics over sufficient duration to be meaningful.
+> 
 
-**Our Resolution Approach:**
+> **Our Resolution Approach:**
 We developed a systematic approach to performance optimization through iterative experimentation with different configurations (14, 28, 42 pods) while carefully monitoring cost and performance metrics. We created detailed spreadsheets calculating pod density per node, cost per RPS achieved, and memory/CPU utilization rates to identify the optimal configuration. We adopted ARM64 architecture on m6g instances despite the learning curve because cost analysis showed significant savings (30-40% lower costs for equivalent performance compared to x86). We implemented Horizontal Pod Autoscaler (HPA) configured to scale between 5-15 replicas based on 75% CPU utilization, allowing the system to scale down during idle periods to save costs. We used AWS Spot Instances where possible to reduce costs, though this introduced occasional interruptions requiring robust pod restart handling.
+> 
 
-**Key Insight:**
+> **Key Insight:**
 The optimal configuration was not maximum pods but rather the configuration that achieved target performance with minimal resource waste. We found that our bottleneck shifted between different components (CPU, network, database) depending on pod count, requiring holistic analysis rather than just "more pods equals better." The ability to rapidly tear down and rebuild clusters enabled us to test many configurations without accumulating costs from long-running idle infrastructure.
-
+> 
 - Did you do something unique (any cool optimization/trick/hack) that you would like to share?
 
-### Optimization: Application Load Balancer with Path-Based Routing
+> Optimization: Application Load Balancer with Path-Based Routing
+> 
 
-**What We Did:**
+> **What We Did:**
 We migrated from Network Load Balancer to Application Load Balancer to enable path-based routing across our three microservices. This allowed us to serve all services through a single DNS endpoint with different URL paths (/blockchain, /qrcode, /twitter) rather than managing multiple load balancers. We configured ALB target groups that automatically registered and deregistered pods as they scaled, eliminating manual service discovery configuration.
+> 
 
-**Why This Was Strategic:**
+> **Why This Was Strategic:**
 A single ALB simplified our deployment architecture and reduced costs compared to three separate load balancers. Path-based routing made testing easier - we could send requests to a single endpoint and vary only the path. The ALB's integration with Kubernetes Ingress provided automatic service discovery as pods were added or removed during scaling operations. ALB's layer-7 routing also enabled future enhancements like request rewriting, header manipulation, and weighted traffic distribution for canary deployments.
+> 
 
-**Impact:**
+> **Impact:**
 This reduced our monthly load balancer costs (single ALB vs. three NLBs) while simplifying the architecture. The path-based routing made client integration simpler and improved our debugging process by centralizing access logs. The foundation we built supports future advanced routing scenarios without architectural changes.
+> 
 
 ## Question 16: Non-technical
 
 - How did you divide components in the system? How do the components interact? How did you partition the work and what was each team member’s contribution?
 
-### System Component Architecture
+> System Component Architecture
+> 
 
-Our system consists of three primary layers that interact through well-defined interfaces:
+> Our system consists of three primary layers that interact through well-defined interfaces:
+> 
 
-**Web Service Layer (Three Microservices):**
+> **Web Service Layer (Three Microservices):**
 The blockchain service operates as a stateless computational service that performs RSA signature validation and block chain verification. It receives compressed data as input, decompresses it, validates cryptographic signatures, and returns success or failure responses. The QR code service handles encoding and decoding operations, interacting with an external authentication service for decode operations. It manages QR code version selection based on message length and error correction encoding. The Twitter service interfaces with the MySQL database to execute complex queries on tweet data, including user mentions, hashtag searches, and cross-referencing between users and tweets.
+> 
 
-**Infrastructure Layer (Kubernetes and AWS):**
+> **Infrastructure Layer (Kubernetes and AWS):**
 The Kubernetes cluster manages pod orchestration, automatic scaling through Horizontal Pod Autoscaler, and service discovery through ClusterIP services. Application Load Balancer handles external traffic distribution with path-based routing to direct requests to the appropriate microservice. AWS ECR stores our Docker images with version tagging for rollback capability. S3 provides state management for Kubernetes cluster configuration and Terraform state files.
+> 
 
-**Data Layer (MySQL and ETL):**
+> **Data Layer (MySQL and ETL):**
 MySQL database deployed within Kubernetes stores processed Twitter data with optimized indexes for query performance. The ETL pipeline (executed on GCP) processes raw Twitter JSON files from S3, transforms them into structured relational format, and loads them into MySQL. This layer handles the data processing separate from the serving layer.
+> 
 
-### Component Interaction Flow
+> Component Interaction Flow
+> 
 
-**Request Processing Flow:**
+> **Request Processing Flow:**
 Client HTTP requests arrive at the Application Load Balancer DNS endpoint. The ALB examines the URL path (/blockchain, /qrcode, or /twitter) and routes to the appropriate Kubernetes service using path-based routing rules. The Kubernetes service load-balances across available pods for that microservice using round-robin distribution. Each pod processes the request independently using in-memory computation (blockchain, QR code) or by querying MySQL (Twitter service). The response travels back through the same path - pod to service to ALB to client.
+> 
 
-**Scaling and Monitoring Flow:**
+> **Scaling and Monitoring Flow:**
 Kubernetes metrics server collects CPU and memory utilization data from each pod every 15 seconds. Horizontal Pod Autoscaler evaluates metrics against configured thresholds (75% CPU target) and makes scaling decisions. When scaling up, HPA increases replica count in the deployment, triggering Kubernetes scheduler to create new pods on available nodes. The ALB target group automatically registers new pod IPs through Kubernetes AWS Load Balancer Controller integration. When scaling down, HPA reduces replica count, pods terminate gracefully, and target group deregisters the pod IPs.
+> 
 
-**Deployment and CI/CD Flow:**
+> **Deployment and CI/CD Flow:**
 Developers push code to GitHub branches, triggering GitHub Actions workflows. The workflow builds Docker images, runs tests in containers, and upon success, tags and pushes images to AWS ECR. Kubernetes deployment can pull new images either through manual `kubectl apply` commands with updated image tags or through Helm chart updates that apply new values. Rolling updates ensure zero-downtime deployment by gradually replacing old pods with new ones.
+> 
 
-### Work Partitioning and Team Member Contributions
+> Work Partitioning and Team Member Contributions
+> 
 
-**Member 1: Infrastructure and DevOps (Primary Role)**
+> **Member 1: Infrastructure and DevOps (Primary Role)**
 Responsible for setting up and managing the AWS Kubernetes cluster using Kops, including cluster creation, node pool configuration, and network setup. Configured CI/CD pipelines in GitHub Actions with Docker image builds, testing automation, and ECR deployment. Set up Application Load Balancer with path-based routing and integrated it with Kubernetes Ingress. Managed AWS resource tagging and cost tracking to ensure budget compliance. Created comprehensive deployment automation scripts (Makefiles, shell scripts) for reproducible infrastructure.
+> 
 
-**Member 2: Microservices Development (Primary Role)**
+> **Member 2: Microservices Development (Primary Role)**
 Implemented the blockchain service with RSA cryptography, decompression algorithms, and validation logic. Developed the QR code service with encoding/decoding and error correction implementation. Optimized code performance to achieve target RPS metrics through profiling and algorithmic improvements. Wrote unit tests and integration tests for all microservices. Debugged service-level issues including memory leaks, CPU bottlenecks, and incorrect response formats.
+> 
 
-**Member 3: Database and ETL (Primary Role)**
+> **Member 3: Database and ETL (Primary Role)**
 Designed MySQL database schema with proper normalization, indexing strategy, and query optimization. Developed and executed the ETL pipeline on GCP to process 1TB+ Twitter data from S3 to MySQL. Created SQL queries for the Twitter service endpoints with performance tuning. Managed database deployment within Kubernetes including persistent volume configuration. Monitored database performance metrics and identified query bottlenecks requiring index additions or query rewrites.
+> 
 
-**Collaborative Efforts:**
+> **Collaborative Efforts:**
 All team members participated in architecture design decisions, particularly regarding cluster sizing, pod scaling strategies, and cost optimization approaches. We held daily standups (15 minutes) to discuss progress, blockers, and coordinate dependencies. Code reviews were distributed across all members regardless of who wrote the code, ensuring knowledge sharing and catching issues early. Load testing and performance optimization involved collaborative debugging sessions where we collectively analyzed metrics to identify bottlenecks. Documentation and report writing were divided with each member contributing sections related to their primary responsibilities.
+> 
 
-**Communication and Coordination:**
+> **Communication and Coordination:**
 We used Slack for daily communication and quick questions. GitHub Issues tracked tasks, bugs, and feature requests with clear assignment and status tracking. Notion workspace maintained shared documentation including architecture diagrams, deployment procedures, and lessons learned. Weekly video meetings (1-2 hours) reviewed progress against milestones and made strategic decisions on architecture changes. The rotating "on-call" responsibility meant one person each week was primary responder for cluster issues, distributing operational burden fairly.
+> 
 
-### Challenges in Division of Labor
+> Challenges in Division of Labor
+> 
 
-**Knowledge Silos:**
+> **Knowledge Silos:**
 The division of responsibilities created knowledge silos where members became experts in their domain but less familiar with others' work. This caused delays when the expert was unavailable or when cross-domain debugging was needed. We mitigated this through pair programming sessions and rotating who handled certain tasks (e.g., taking turns deploying changes to production).
+> 
 
-**Dependency Coordination:**
+> **Dependency Coordination:**
 Infrastructure work (Member 1) often blocked microservices development (Member 2) or database work (Member 3) - if the cluster was misconfigured, other members couldn't test their code. We resolved this by establishing staging/testing environments that didn't depend on the production cluster, and by having infrastructure changes thoroughly tested before making them in shared environments.
+> 
 
-**Uneven Workload Distribution:**
+> **Uneven Workload Distribution:**
 Some phases required more work from specific members - the ETL processing phase heavily loaded Member 3, while CI/CD setup heavily loaded Member 1. We addressed this through flexible redistribution of tasks - during ETL-heavy periods, other members helped with ETL debugging and optimization even though it wasn't their primary responsibility.
-
+> 
 - How did you test each component? Did you implement Unit Testing or Integration Testing?
 
-### Testing Strategy: Integration Testing Focus
+> Testing Strategy: Integration Testing Focus
+> 
 
-We primarily implemented **integration testing** rather than unit testing, for several practical and strategic reasons.
+> We primarily implemented **integration testing** rather than unit testing, for several practical and strategic reasons.
+> 
 
-**Why Integration Testing:**
+> **Why Integration Testing:**
 Our microservices' core logic was relatively straightforward - RSA validation, QR encoding/decoding, SQL query execution. The complexity and potential failure modes existed primarily in the integration points: network communication with the load balancer, Kubernetes service discovery, database connectivity, and external service dependencies (authentication for QR decode). Integration tests that validated the complete request-response cycle provided more value than unit tests of individual functions. The Docker containerization approach made integration testing natural - we could spin up complete service environments easily and test against them.
+> 
 
-### Integration Testing Implementation
+> Integration Testing Implementation
+> 
 
-**Blockchain Service Testing:**
+> **Blockchain Service Testing:**
 We implemented tests that started a Docker container with the blockchain service, waited for it to be healthy using HTTP polling, and sent various requests with different compressed payloads. Test cases included valid blockchain data that should pass validation, invalid signatures that should fail, malformed compression that should return errors, and edge cases like empty blocks or timestamp irregularities. Tests validated both response status codes (200 for success, 400 for client errors) and response content to ensure correct validation logic. We tested performance under load using Apache Bench to ensure the service could handle required RPS. Tests ran automatically in CI/CD pipeline on every push, providing rapid feedback on regressions.
+> 
 
-**QR Code Service Testing:**
+> **QR Code Service Testing:**
 Integration tests covered the encode endpoint with various message lengths to verify correct version selection (v1 for ≤13 chars, v2 for 14-22 chars, error for >22 chars). We validated the output format (team name header followed by hex-encoded string). For decode testing, we mocked the authentication service response since it required external dependency, allowing us to test our decode logic in isolation. Edge case testing included special characters, Unicode in messages, and boundary conditions at version thresholds. Tests verified idempotency - encoding the same message multiple times should produce consistent results.
+> 
 
-**Twitter Service Testing:**
+> **Twitter Service Testing:**
 Database integration testing was more complex. We created a test MySQL database populated with a small subset of realistic data (100 users, 1000 tweets) that covered various query scenarios. Tests validated each endpoint's query logic by sending requests and verifying the returned JSON matched expected results. We tested edge cases like users with no tweets, hashtags with no matches, and queries that should return empty results. Performance testing ensured queries completed within acceptable latency thresholds (sub-100ms for most queries). We used Docker Compose to orchestrate both the Twitter service and MySQL database containers together for testing.
+> 
 
-### Limited Unit Testing Justification
+> Limited Unit Testing Justification
+> 
 
-**Where We Did Use Unit Tests:**
+> **Where We Did Use Unit Tests:**
 We wrote unit tests for pure computational functions that didn't involve external dependencies - RSA signature verification logic, QR code error correction computation, and data compression/decompression functions. These functions had clear inputs and outputs without side effects, making them ideal unit test candidates. Unit tests ran faster than integration tests and provided quick feedback during development.
+> 
 
-**Why We Didn't Emphasize Unit Tests:**
+> **Why We Didn't Emphasize Unit Tests:**
 Our application code was largely "glue code" connecting external services (databases, HTTP requests, authentication) rather than complex business logic. Unit testing these integrations required extensive mocking that often resulted in tests validating the mock behavior rather than real system behavior. The investment in comprehensive unit test coverage would have consumed time better spent on integration and load testing that validated actual system behavior. Our Docker-based development workflow made integration testing nearly as fast as unit tests since spinning up containers was quick.
+> 
 
-### Continuous Testing in CI/CD
+> Continuous Testing in CI/CD
+> 
 
-**Automated Test Execution:**
+> **Automated Test Execution:**
 Every push to any branch triggered the Build-and-Test job in GitHub Actions that executed our complete integration test suite. Tests ran in isolated Docker containers, ensuring clean state for each test run. Test failures blocked merging to master branch, enforcing quality gates. We tracked test execution time to ensure the feedback loop remained fast (typically 3-5 minutes for complete test suite).
+> 
 
-**Manual Testing for Edge Cases:**
+> **Manual Testing for Edge Cases:**
 Beyond automated tests, we performed manual exploratory testing before major deployments or submission to Sail platform. This included testing with production-scale data volumes to identify performance issues not visible with small test datasets. We manually tested error scenarios that were difficult to automate like network interruptions, pod crashes, and database connection failures. Load testing with realistic traffic patterns helped validate system behavior under stress conditions.
+> 
 
-### Testing Gaps and Improvements
+> Testing Gaps and Improvements
+> 
 
-**Areas We Could Improve:**
+> **Areas We Could Improve:**
 We lacked comprehensive negative testing - systematically trying all possible invalid inputs to ensure robust error handling. End-to-end testing across all three microservices was limited - we mostly tested services in isolation rather than as a complete system. Performance regression testing wasn't systematized - we didn't automatically detect if code changes degraded performance. Chaos engineering testing (intentionally failing components) would have improved resilience confidence.
+> 
 
-**Why These Gaps Existed:**
+> **Why These Gaps Existed:**
 Time constraints forced us to prioritize testing that directly validated project requirements over comprehensive test coverage. Some gaps (chaos testing) required infrastructure that would have consumed time and budget. The learning curve for advanced testing practices competed with time needed to implement and optimize the core services.
-
+> 
 - Did you like the Git workflow, code review, and internal testing requirements? Were they helpful to your development?
 
-### Did We Like the Requirements? Yes, with Caveats
+> Did We Like the Requirements? Yes, with Caveats
+> 
 
-**Overall Assessment: Highly Valuable**
+> **Overall Assessment: Highly Valuable**
 The structured approach to Git workflow, code review, and testing requirements was extremely beneficial for team coordination and code quality. These requirements forced discipline that might otherwise have been skipped under time pressure, ultimately saving time through fewer bugs and easier debugging.
+> 
 
-### Git Workflow Experience
+> Git Workflow Experience
+> 
 
-**What Worked Well:**
+> **What Worked Well:**
 Using feature branches for all development prevented conflicts and allowed parallel work without stepping on each other's toes. Members could experiment freely knowing failed approaches wouldn't impact the master branch. Pull request-based merging ensured all code was reviewed before integration, catching bugs early. The ability to see the complete change history and revert problematic commits was invaluable when debugging issues. Using Git tags to mark Sail platform submission points provided clear version tracking and enabled rollback to known-good configurations.
+> 
 
-**Challenges We Faced:**
+> **Challenges We Faced:**
 Merge conflicts occurred frequently when multiple members modified infrastructure files (Kubernetes manifests, Terraform configurations) simultaneously. Resolution required careful coordination to avoid losing changes. The overhead of creating branches and pull requests felt excessive for tiny changes (typo fixes, comment updates), though we understood the rationale. We sometimes struggled with commit message discipline - maintaining clear, descriptive messages required conscious effort. The Git learning curve for less experienced members caused initial friction, particularly around rebasing, resolving conflicts, and understanding branching strategies.
+> 
 
-**Lessons Learned:**
+> **Lessons Learned:**
 Communicating before making changes to shared files (Kubernetes configs, CI/CD workflows) prevented most conflicts. Making smaller, more frequent commits rather than large monolithic commits simplified code review and debugging. Using conventional commit messages (feat:, fix:, docs:) improved clarity in the commit history. Adopting a clear branching strategy (feature/*, bugfix/*, hotfix/*) kept the repository organized.
+> 
 
-### Code Review Process
+> Code Review Process
+> 
 
-**What Worked Well:**
+> **What Worked Well:**
 Code review caught numerous bugs before they reached production - logic errors, resource leaks, security issues, and performance problems. The review process facilitated knowledge sharing as reviewers learned about parts of the codebase they didn't write. Reviews often sparked architectural discussions that improved design decisions. Having a second set of eyes on Kubernetes configurations prevented deployment issues that would have been costly to debug. The requirement to explain code in pull request descriptions improved overall code documentation quality.
+> 
 
-**Challenges We Faced:**
+> **Challenges We Faced:**
 Code reviews sometimes bottlenecked development when the designated reviewer was busy or unavailable, creating idle time for the code author. The quality of reviews varied - sometimes they were thorough, other times superficial checkbox exercises under time pressure. Balancing review thoroughness with development velocity was difficult, especially near deadlines. Disagreements on code style or implementation approach occasionally led to extended discussions that delayed merging.
+> 
 
-**How We Improved the Process:**
+> **How We Improved the Process:**
 We established review expectations - reviews should happen within 4 hours during working days to prevent bottlenecks. We rotated who reviewed whose code to distribute knowledge and avoid reviewer fatigue. For urgent fixes, we adopted a "review after merge" approach where code could be merged immediately with the understanding that review would happen soon after and issues would be addressed in follow-up commits. We created coding guidelines to reduce style disagreements and focus reviews on logic and architecture rather than formatting.
+> 
 
-### Internal Testing Requirements
+> Internal Testing Requirements
+> 
 
-**What Worked Well:**
+> **What Worked Well:**
 The requirement to test before pushing to GitHub caught obvious errors locally, reducing CI/CD pipeline failures and wasted GitHub Actions minutes. Local testing with Docker provided confidence that code would work in the cluster since the environments were similar. The discipline of writing tests alongside code improved overall code quality and made refactoring safer. Automated testing in CI/CD provided a safety net that prevented regressions from being deployed.
+> 
 
-**Challenges We Faced:**
+> **Challenges We Faced:**
 Setting up local testing environments initially consumed significant time, particularly database setup and dependency management. Resource constraints on local machines limited the scale of testing we could perform locally. The time required for comprehensive local testing sometimes felt like it slowed development velocity, though this was short-term pain for long-term gain. Maintaining parity between local test environments and production required ongoing effort as configurations evolved.
+> 
 
-**Impact on Development:**
+> **Impact on Development:**
 Initially, the testing requirements felt like overhead that slowed us down. However, as the project progressed, we experienced the benefits - fewer production bugs, faster debugging when issues occurred, and confidence to make changes without fear of breaking things. The time saved from not debugging production issues exceeded the time spent writing and maintaining tests. The requirement to write tests made us think more carefully about code design, resulting in better-structured, more modular code.
+> 
 
-### Would We Keep These Requirements?
+> Would We Keep These Requirements?
+> 
 
-**Absolutely Yes:**
+> **Absolutely Yes:**
 In retrospect, these requirements were essential to successful team collaboration. Without the Git workflow discipline, we would have had more conflicts and lost work. Without code review, we would have shipped more bugs and learned less from each other. Without testing requirements, we would have spent more time debugging and less time developing features. The structure provided by these requirements was particularly valuable given the complexity of distributed systems and cloud infrastructure where bugs are expensive to debug and fix.
+> 
 
-**Minor Adjustments We'd Make:**
+> **Minor Adjustments We'd Make:**
 Allow fast-track merging for trivial changes (documentation, minor formatting) to reduce process overhead for low-risk changes. Implement automated code quality checks (linters, static analysis) to offload some review burden from humans to tools. Establish clearer guidelines for when thorough testing is required versus when abbreviated testing is acceptable based on change risk level. Create better templates and automation for common workflows (creating feature branches, standardized PR descriptions) to reduce manual overhead.
-
+> 
 - Please show Github stats to reflect the contribution of each team member. Specifically, include screenshots for each of the links below.
 1. https://github.com/CloudComputingTeamProject/NoodleHead-F25/graphs/contributors
 2. https://github.com/CloudComputingTeamProject/NoodleHead-F25/network
