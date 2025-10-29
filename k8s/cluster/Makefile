@@ -1,4 +1,4 @@
-NAME ?= blockchain.k8s.local
+NAME ?= qrcode.k8s.local
 PROFILE ?= NoodleHead-kops
 KOPS_STATE_STORE := s3://kops-state-store-pfgxngue
 INGRESS_NAME ?= app-ingress
