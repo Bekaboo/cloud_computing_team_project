@@ -11,7 +11,9 @@ Team name: NoodleHead
 Members (names and Andrew IDs):
 
 Shihua Zeng (shihuaz)
+
 William Sun (yiqings2)
+
 Yara Yao (yuanyao3)
 
 Please color your responses red.
@@ -307,10 +309,10 @@ As the number of replicas increases, does the RPS grow accordingly? Please show 
 
 ![image.png](imgfinal/image.png)
 
-- Provision a cluster with as many worker nodes as possible while staying under the $0.72/hr submission budget. Deploy your Blockchain Service using a Kubernetes deployment with only one replica and provision a Network Load Balancer by using Kubernetes service resource. Make a 120-second submission to the Sail() Platform and record the RPS. Add one replica to your deployment at a time, wait until the target group shows the new replica as healthy, make another submission to the Sail() Platform, and record the RPS. Repeat this process until your number of replicas reaches your number of worker nodes.
+- Provision a cluster with as many worker nodes as possible while staying under the \$0.72/hr submission budget. Deploy your Blockchain Service using a Kubernetes deployment with only one replica and provision a Network Load Balancer by using Kubernetes service resource. Make a 120-second submission to the Sail() Platform and record the RPS. Add one replica to your deployment at a time, wait until the target group shows the new replica as healthy, make another submission to the Sail() Platform, and record the RPS. Repeat this process until your number of replicas reaches your number of worker nodes.
 As the number of replicas increases, does the RPS grow accordingly? Please show the graph with the data points you just collected and write down a possible explanation.
 
-> For this experiment, we provision a cluster with maximum worker nodes under the $0.72/hr budget. With **m6g.large** instances (ARM64, 2 vCPUs, 8GB RAM, ~$0.0408/hr on-demand in us-east-1), we can afford approximately **17 worker nodes** plus 1 master node while staying under budget.
+> For this experiment, we provision a cluster with maximum worker nodes under the \$0.72/hr budget. With **m6g.large** instances (ARM64, 2 vCPUs, 8GB RAM, ~\$0.0408/hr on-demand in us-east-1), we can afford approximately **17 worker nodes** plus 1 master node while staying under budget.
 >
 
 > We start with 1 replica on this multi-node cluster and incrementally add replicas, measuring RPS after each addition until replicas equal worker node count. Unlike the single-instance experiment, this setup should demonstrate **near-linear scaling** because each replica can potentially run on a separate physical node with dedicated resources.
@@ -347,7 +349,7 @@ As the number of replicas increases, does the RPS grow accordingly? Please show 
 
 > Another practical approach is setting appropriate **resource requests and limits** in our deployment. When each pod declares its CPU/memory needs, the scheduler makes better placement decisions, naturally balancing load by avoiding overcommitting nodes. We can verify even distribution by checking node resource utilization with `kubectl top nodes`, ensuring no single node is significantly more loaded than others.
 >
-- Compare the difference between Application Load Balancer and Network Load Balancer. For each type, use the best cluster configuration you can have under the $0.72/hr submission budget. Use the ingress resource to provision an ALB and service resource for NLB. Wait until the load balancers are active and the target groups show the pods as healthy. Submit the ALB/NLB endpoint to the Sail() Platform (QR Code Service, 600s) 6 times consecutively and record the RPS. Finish the following table.
+- Compare the difference between Application Load Balancer and Network Load Balancer. For each type, use the best cluster configuration you can have under the \$0.72/hr submission budget. Use the ingress resource to provision an ALB and service resource for NLB. Wait until the load balancers are active and the target groups show the pods as healthy. Submit the ALB/NLB endpoint to the Sail() Platform (QR Code Service, 600s) 6 times consecutively and record the RPS. Finish the following table.
   **Note: Each type requires 6 submissions * 10 minutes consecutively, so it will take at least 1 hour; please plan your time and budget accordingly.**
 
     The instance type of your master/worker nodes:m6g.large
@@ -396,7 +398,7 @@ The number of instances in your cluster:
 > `kubectl autoscale deployment blockchain-service --cpu-percent=75 --min=5 --max=15`
 >
 
-> This creates an HPA that keeps between 5-15 replicas, scaling up when average CPU exceeds 75% and scaling down when it drops below. This is particularly valuable for our workload because traffic patterns may vary—during Sail platform testing we need maximum capacity, but during idle periods we can scale down to minimize costs while staying under the $0.72/hr budget.
+> This creates an HPA that keeps between 5-15 replicas, scaling up when average CPU exceeds 75% and scaling down when it drops below. This is particularly valuable for our workload because traffic patterns may vary—during Sail platform testing we need maximum capacity, but during idle periods we can scale down to minimize costs while staying under the \$0.72/hr budget.
 >
 
 > HPA can also use custom metrics from Prometheus or CloudWatch, allowing us to scale based on RPS, queue depth, or latency. This dynamic approach is more efficient than static replica counts, ensuring we have sufficient capacity during peak load while optimizing costs during low traffic periods.
@@ -455,7 +457,7 @@ Remember that, although you can test different microservices individually for no
 >
 - Explain your choice of instance type and the number of worker nodes for your Kubernetes cluster.
 
-> We chose **m6g.large instances** for our worker nodes because they provide excellent cost-performance ratio—approximately 20% cheaper than equivalent instances while delivering comparable performance for our containerized workloads. With our blockchain service requiring approximately 14-42 pods depending on load, we calculated that 3-4 worker nodes would provide sufficient capacity while staying within our $0.70/hour budget. Each m6g.xlarge can comfortably host 10-15 pods considering CPU and memory reservations, giving us room for all three microservices (Blockchain, QR Code, Twitter) plus system pods. We configured Horizontal Pod Autoscaler with 5-15 replicas at 75% CPU utilization, allowing dynamic scaling within our node capacity. This configuration balances cost efficiency with performance headroom for traffic spikes.
+> We chose **m6g.large instances** for our worker nodes because they provide excellent cost-performance ratio—approximately 20% cheaper than equivalent instances while delivering comparable performance for our containerized workloads. With our blockchain service requiring approximately 14-42 pods depending on load, we calculated that 3-4 worker nodes would provide sufficient capacity while staying within our \$0.70/hour budget. Each m6g.xlarge can comfortably host 10-15 pods considering CPU and memory reservations, giving us room for all three microservices (Blockchain, QR Code, Twitter) plus system pods. We configured Horizontal Pod Autoscaler with 5-15 replicas at 75% CPU utilization, allowing dynamic scaling within our node capacity. This configuration balances cost efficiency with performance headroom for traffic spikes.
 >
 - (Optional) Have you tried more than one architecture or cluster configuration? What did their performance look like? Can you reason about the difference?
 
@@ -511,7 +513,7 @@ We have 1TB of raw data, which takes a non-trivial amount of time and money to p
 >
 - The overall cost of the ETL process
 
-> > $50 total, including: testing on mini-dataset (~$10-15), >10 failed runs on full dataset (~$20-30), successful run (~$1.40), database load time (~$5-10), and storage costs (~$2-3).
+> > \$50 total, including: testing on mini-dataset (~\$10-15), >10 failed runs on full dataset (~\$20-30), successful run (~\$1.40), database load time (~\$5-10), and storage costs (~\$2-3).
 >
 - The number of incomplete ETL runs before your final run
 
@@ -547,7 +549,7 @@ We have 1TB of raw data, which takes a non-trivial amount of time and money to p
 >
 - If you had multiple database schema iterations, did you have to rerun your ETL between schema iterations?
 
-> Yes. Had 3-4 schema iterations (added hashtag count format, changed interaction score formula, added screen_name/description to contacts, modified user_info timestamp logic). Each schema change required full ETL rerun on 1TB data because Parquet files contain transformed data, not raw source. Unlike databases where you can ALTER TABLE, must reprocess entire input through modified ETL logic. This contributed significantly to the >10 failed runs and >$50 total cost.
+> Yes. Had 3-4 schema iterations (added hashtag count format, changed interaction score formula, added screen_name/description to contacts, modified user_info timestamp logic). Each schema change required full ETL rerun on 1TB data because Parquet files contain transformed data, not raw source. Unlike databases where you can ALTER TABLE, must reprocess entire input through modified ETL logic. This contributed significantly to the >10 failed runs and >\$50 total cost.
 >
 
 ## Question 7: ETL considerations
@@ -565,10 +567,10 @@ Historically, some teams ran out of the budget because they chose AWS for ETL an
 > | --- | --- | --- | --- |
 > | **Billing** | Per-second | Per-hour | Per-minute |
 > | **Startup Time** | 90 seconds | 5-10 minutes | 10-15 minutes |
-> | **Cost (our config)** | $1.45/hour | ~$2.10/hour | ~$2.00/hour |
+> | **Cost (our config)** | \$1.45/hour | ~\$2.10/hour | ~\$2.00/hour |
 > | **Auto-shutdown** | Built-in | Manual setup | Manual setup |
 >
-> Dataproc’s per-second billing model was the deciding factor, saving approximately $0.85 on our 56-minute job compared to EMR’s hourly billing. The 90-second cluster startup time enabled rapid iteration during development, which was crucial given we had over 10 test runs before our final successful execution. Additionally, Dataproc provided more configurable cluster arguments and native GCS integration without the configuration overhead required for AWS S3. The built-in auto-shutdown feature prevented forgotten cluster costs, which proved valuable during our extensive testing phase.
+> Dataproc’s per-second billing model was the deciding factor, saving approximately \$0.85 on our 56-minute job compared to EMR’s hourly billing. The 90-second cluster startup time enabled rapid iteration during development, which was crucial given we had over 10 test runs before our final successful execution. Additionally, Dataproc provided more configurable cluster arguments and native GCS integration without the configuration overhead required for AWS S3. The built-in auto-shutdown feature prevented forgotten cluster costs, which proved valuable during our extensive testing phase.
 >
 - What are the most effective ways to speed up ETL?
 
@@ -590,7 +592,7 @@ Historically, some teams ran out of the budget because they chose AWS for ETL an
 > During development, we utilized local ETL on MacBook Pro for initial testing and debugging with the mini-dataset. This allowed rapid iteration without cluster costs and helped us identify schema issues and logic errors before committing to expensive cloud runs.
 >
 >
-> We also experimented with **AWS EMR** as an alternative to GCP Dataproc. While EMR provided similar Spark capabilities, the hourly billing model and longer startup times (5-10 minutes vs 90 seconds) made it less cost-effective for our iterative development process. The per-hour billing meant we paid for full hours even on our 56-minute job, adding approximately $0.65 per run. Given we had over 10 failed runs, Dataproc’s per-second billing saved us roughly $6-7 in compute costs alone.
+> We also experimented with **AWS EMR** as an alternative to GCP Dataproc. While EMR provided similar Spark capabilities, the hourly billing model and longer startup times (5-10 minutes vs 90 seconds) made it less cost-effective for our iterative development process. The per-hour billing meant we paid for full hours even on our 56-minute job, adding approximately \$0.65 per run. Given we had over 10 failed runs, Dataproc’s per-second billing saved us roughly \$6-7 in compute costs alone.
 >
 > For our 1TB batch processing use case with multiple test iterations, **Spark on Dataproc proved most efficient** when considering the total cost including development time, execution time, and failed run expenses. The local ETL approach was invaluable for development but couldn’t scale to the full dataset, while EMR’s pricing model penalized our short-duration, iterative workflow.
 >
@@ -674,7 +676,7 @@ Historically, some teams ran out of the budget because they chose AWS for ETL an
 > val dedupedTweets = normalizedTweets.dropDuplicates("tweet_id")val finalTweets = dedupedTweets.checkpoint()
 > ```
 >
-> This checkpoint stored approximately 10 GB of data across 5000+ small files in `gs://noodlehead-twitter/full-output/checkpoints/`. While this added about $0.20/month in storage costs, it prevented 3-4 full ETL reruns that would have cost $5+ by truncating the transformation lineage and providing a fault-tolerant recovery point. Without checkpointing, the long lineage chain caused memory exhaustion and forced complete restarts from the beginning when downstream operations failed.
+> This checkpoint stored approximately 10 GB of data across 5000+ small files in `gs://noodlehead-twitter/full-output/checkpoints/`. While this added about \$0.20/month in storage costs, it prevented 3-4 full ETL reruns that would have cost \$5+ by truncating the transformation lineage and providing a fault-tolerant recovery point. Without checkpointing, the long lineage chain caused memory exhaustion and forced complete restarts from the beginning when downstream operations failed.
 >
 > ### Parquet Output Tables
 >
@@ -687,7 +689,7 @@ Historically, some teams ran out of the budget because they chose AWS for ETL an
 > - user_hashtags: 580 MB (14M user hashtag aggregations)
 > - user_info: 1.51 GB (unique user information)
 >
-> These outputs in `gs://noodlehead-twitter/full-output/` enabled database reloads without expensive ETL reruns (saving 56 minutes and $1.40 per reload). They also serve as a backup if database corruption occurs and allow ad-hoc Spark or Presto queries directly on the Parquet files without touching the database.
+> These outputs in `gs://noodlehead-twitter/full-output/` enabled database reloads without expensive ETL reruns (saving 56 minutes and \$1.40 per reload). They also serve as a backup if database corruption occurs and allow ad-hoc Spark or Presto queries directly on the Parquet files without touching the database.
 >
 > ### What We Deliberately Did Not Store
 >
@@ -1894,7 +1896,7 @@ For a real-world production system beyond this course, we would seriously consid
 >
 
 > **The Problem:**
-We faced constant tension between achieving performance targets (40,000 RPS) and staying within our strict budget constraint ($0.70/hour). Adding more pods or larger instance types improved performance but quickly exhausted our budget. We discovered that our initial approach of maximizing pod count didn't always yield proportional performance improvements due to resource contention. ARM64 instances (m6g) offered better cost-efficiency but introduced compatibility concerns with some libraries and debugging tools. Testing different configurations was expensive because each iteration required deploying the full cluster, running load tests, and collecting metrics over sufficient duration to be meaningful.
+We faced constant tension between achieving performance targets (40,000 RPS) and staying within our strict budget constraint (\$0.70/hour). Adding more pods or larger instance types improved performance but quickly exhausted our budget. We discovered that our initial approach of maximizing pod count didn't always yield proportional performance improvements due to resource contention. ARM64 instances (m6g) offered better cost-efficiency but introduced compatibility concerns with some libraries and debugging tools. Testing different configurations was expensive because each iteration required deploying the full cluster, running load tests, and collecting metrics over sufficient duration to be meaningful.
 >
 
 > **Our Resolution Approach:**
@@ -2120,7 +2122,12 @@ Allow fast-track merging for trivial changes (documentation, minor formatting) t
 >
 - Please show Github stats to reflect the contribution of each team member. Specifically, include screenshots for each of the links below.
 1. https://github.com/CloudComputingTeamProject/NoodleHead-F25/graphs/contributors
-2. https://github.com/CloudComputingTeamProject/NoodleHead-F25/network
+
+![CleanShot 2025-10-28 at 23.50.59@2x](./img/CleanShot%202025-10-28%20at%2023.50.59@2x.png)
+
+1. https://github.com/CloudComputingTeamProject/NoodleHead-F25/network
+
+![CleanShot 2025-10-28 at 23.50.47@2x](./img/CleanShot%202025-10-28%20at%2023.50.47@2x.png)
 
 # Task 7: Bonus
 
