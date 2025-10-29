@@ -1,5 +1,5 @@
 # Default values file - optimized for m6g.large ARM architecture
-replicaCount: 35  # 7 nodes × 6 pods (ARM optimized for 40000+ throughput)
+replicaCount: 21
 
 image:
   repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain
@@ -33,19 +33,19 @@ securityContext:
 # Service configuration
 service:
   # Choose service type: ClusterIP (for ALB) or LoadBalancer (for NLB)
-  type: ClusterIP  # Default to ClusterIP with ALB Ingress
+  type: LoadBalancer  # Changed to LoadBalancer for NLB
   port: 80
   targetPort: 8080
-  annotations: {}
-  # If using NLB, uncomment the following
-  # type: LoadBalancer
-  # annotations:
-  #   service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
-  #   service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+  annotations:
+    # Network Load Balancer configuration
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+    service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "tcp"
 
 # Ingress configuration (for ALB)
 ingress:
-  enabled: true
+  enabled: false  # Disabled for NLB
   className: "alb"
   annotations:
     alb.ingress.kubernetes.io/scheme: internet-facing
@@ -57,33 +57,31 @@ ingress:
     alb.ingress.kubernetes.io/healthy-threshold-count: "2"
     alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
   hosts:
-    - host: ""  # Leave empty to use ALB DNS
-      paths:
-        - path: /blockchain
-          pathType: Prefix
+    - paths:
+        path: /blockchain
+        pathType: Prefix
   tls: []
 
 # Resource limits - optimized for ARM architecture
 resources:
   limits:
-    cpu: 280m
-    memory: 200Mi
+    cpu: 800m
+    memory: 1536Mi
   requests:
     cpu: 500m
-    memory: 384Mi
+    memory: 1024Mi
 
 # Autoscaling configuration
 autoscaling:
   enabled: true
-  minReplicas: 35
-  maxReplicas: 42  # 6 nodes × 7 pods max
+  minReplicas: 21
+  maxReplicas: 21
   targetCPUUtilizationPercentage: 70  # Balanced scaling
   targetMemoryUtilizationPercentage: 75
 
 # Node selector - ensure scheduling to ARM nodes
 nodeSelector:
   kubernetes.io/arch: arm64
-  kops.k8s.io/instancegroup: nodes-us-east-1a
 
 # Toleration configuration
 tolerations: []
