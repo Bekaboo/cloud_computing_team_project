@@ -348,10 +348,10 @@ As the number of replicas increases, does the RPS grow accordingly? Please show 
 > Another practical approach is setting appropriate **resource requests and limits** in our deployment. When each pod declares its CPU/memory needs, the scheduler makes better placement decisions, naturally balancing load by avoiding overcommitting nodes. We can verify even distribution by checking node resource utilization with `kubectl top nodes`, ensuring no single node is significantly more loaded than others.
 > 
 - Compare the difference between Application Load Balancer and Network Load Balancer. For each type, use the best cluster configuration you can have under the $0.72/hr submission budget. Use the ingress resource to provision an ALB and service resource for NLB. Wait until the load balancers are active and the target groups show the pods as healthy. Submit the ALB/NLB endpoint to the Sail() Platform (QR Code Service, 600s) 6 times consecutively and record the RPS. Finish the following table.
-**Note: Each type requires 6 submissions * 10 minutes consecutively, so it will take at least 1 hour; please plan your time and budget accordingly.**
-    
+  **Note: Each type requires 6 submissions * 10 minutes consecutively, so it will take at least 1 hour; please plan your time and budget accordingly.**
+  
     The instance type of your master/worker nodes:m6g.large
-    
+  
 
 The number of instances in your cluster:
 
@@ -698,6 +698,13 @@ Historically, some teams ran out of the budget because they chose AWS for ETL an
 - Before you run your Spark tasks in a cluster, it would be a good idea to apply some tests. You may test the filter rules or the entire process against a small dataset. You may test against the mini dataset or design your own dataset that contains interesting edge cases. **Please include a screenshot of the ETL test coverage report here.** (We don’t have a strict coverage percentage you need to reach, but we want to see your efforts in ETL testing.)
 Note: Don’t forget to put your code for ETL testing under the **ETL** folder in your team’s GitHub repo **master** branch.
 
+![Scala Test Snapshot](./img/scala-etl-test.png)
+
+> 1. filterMalformedTweets Test validates the filtering logic that removes tweets with null values in critical fields including id, id_str, user.id, user.id_str, and created_at. The test ensures data quality by validating that only complete, well-formed tweets pass through the ETL pipeline.
+> 2. normalizeTweets Test examines the transformation that creates standardized columns (tweet_id, user_id, timestamp) from the raw tweet structure. The test validates that nested fields are correctly extracted and timestamps are properly parsed according to Twitter's date format.
+> 3. calculateInteractionScores Test verifies the scoring algorithm that assigns different weights to interaction types, then applying logarithmic scaling to the total. The test ensures the interaction score calculation is mathematically correct.
+> 4. hashtagsToString UDF Test validates the user-defined function that converts hashtag arrays to lowercase, comma-separated strings. The test ensures hashtag normalization works correctly.
+
 # Task 3: Databases
 
 ## Question 8: Schema
@@ -976,7 +983,32 @@ In addition to your web-tier deployment orchestration, it is equally important t
 
 - We require you to use Terraform, Kubernetes, and Helm to orchestrate the deployment of your storage tier. What steps were taken every time you deployed your system? Include your Helm chart and Kubernetes manifest in your code submission on GitHub. Starting with a Kubernetes cluster that has your web tier running, we should be able to have a functional storage tier that is reachable from your web tier after running your deployment scripts.
 
+> We set up a Docker image for the storage tier that includes the pre-populated MySQL database. The insertion of data into MySQL takes a long time (55 minutes on a macOS M4 Pro), and even longer on VMs, which made backing up the data and using bulk insertion a bad choice for our deployment workflow. Instead, we embedded the data directly into the Docker image itself.
+>
+> Our deployment strategy uses DockerHub to distribute the database images, with tag names that aren't hashes to clearly indicate the changes in the tags. We separated the images into two versions: a mini-dataset for prompt iteration and testing, and a full dataset for production deployment. This approach allows developers to quickly spin up lightweight environments during development while maintaining a complete production-ready image.
+>
+> **Deployment workflow:**
+>
+> * Terraform provisions the infrastructure including persistent EBS volumes
+> * Docker images are pre-built with the populated database and pushed to DockerHub with semantic tags (e.g., `twitter-full:latest`, `twitter-full:v1.0` with changelog idicating the version senmatic)
+> * Web tier connects to the database using Kubernetes DNS (e.g., `mysql-service.storage.svc.cluster.local`)
+>
+> Starting with a Kubernetes cluster that has the web tier running, deploying the storage tier involves running our Helm install command, which pulls the pre-populated database image and mounts it to persistent storage. The Helm charts and Kubernetes manifests are included in our GitHub repository, allowing anyone to deploy a functional storage tier that's immediately reachable from the web tier without waiting for lengthy data imports.
+
 - Making snapshots of your database can save time importing your ETL results into the database if you need to re-deploy your storage tier. What are some methods to make snapshots of your database? Did you implement any of them? How much time do you save each time you revert to the snapshot as opposed to re-importing the ETL results?
+
+> We utilized Docker images as our primary snapshot mechanism, pulling the pre-populated images from DockerHub. The database image is approximately 5GB in size. If we had to pull the image every time, it would still cause delays, not to mention the startup time required for the database to initialize.
+>
+> To address this, we used persistent EBS volumes for storage, which provides quick fault tolerance. Once the Docker image is pulled and the database is initialized on the EBS volume, subsequent deployments can reuse the existing volume data. This means we only pull the image once per node, and the data persists across pod restarts and redeployments.
+>
+> **Our snapshot approach involves:**
+>
+> * Pre-populated Docker images stored on DockerHub act as the base snapshot
+> * Persistent EBS volumes retain the database state after initial deployment
+> * Mini-dataset images (~1GB) for development environments enable rapid iteration
+> * Full-dataset images (~5GB) for production ensure complete data availability
+>
+> **Time savings:** By embedding the data into Docker images rather than running ETL imports on every deployment, we save approximately 55 minutes per deployment (the time it would take to bulk insert data on our VMs). The initial image pull takes about 3-5 minutes depending on network speed, and database startup adds another 2-3 minutes. This means deployment time is reduced from ~60 minutes (if we were to import data each time) to ~8 minutes total. Using persistent EBS volumes for fault tolerance further reduces redeployment time to under 2 minutes when the image is already cached locally on the node, since we skip both the image pull and data initialization steps entirely.
 
 # Task 4: Site Reliability
 
