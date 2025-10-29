@@ -4,7 +4,7 @@
 run-mysql:
 	docker run -d \
 		--platform linux/arm64 \
-		--name mysql-server \
+		--name twitter-full \
 		-e MYSQL_ROOT_PASSWORD=dbroot \
 		-e MYSQL_DATABASE=twitter \
 		-e MYSQL_USER=william18652 \
@@ -14,7 +14,7 @@ run-mysql:
 		--local-infile=1 \
 
 grant-admin:
-	docker exec -it mysql-server mysql -uroot -pdbroot -e "\
+	docker exec -it twitter-full mysql -uroot -pdbroot -e "\
 		DROP USER IF EXISTS 'william18652'@'%'; \
 		CREATE USER 'william18652'@'%' IDENTIFIED BY 'dbroot'; \
 		GRANT ALL PRIVILEGES ON *.* TO 'william18652'@'%' WITH GRANT OPTION; \
@@ -23,25 +23,26 @@ grant-admin:
 
 # Load schema and data into MySQL
 load-mysql: grant-admin
-	docker exec -i mysql-server mysql -uwilliam18652 -pdbroot twitter < schema.sql
+	docker exec -i twitter-full mysql -uwilliam18652 -pdbroot twitter < 'sql/preload.sql'
 	source .venv/bin/activate && python load_data.py
+	docker exec -i twitter-full mysql -uwilliam18652 -pdbroot twitter < 'sql/postload.sql'
 
 # Backup database to SQL file
 backup-mysql:
-	docker exec mysql-server mysqldump -uroot -pdbroot --all-databases > backup.sql
+	docker exec twitter-full mysqldump -uroot -pdbroot --all-databases > backup.sql
 	@echo "Database backed up to backup.sql"
 
 # Build image from Dockerfile
 build-mysql: backup-mysql
-	docker build --platform=linux/arm64 -t williamodinson/twitter:latest .
+	docker build --platform=linux/arm64 -t williamodinson/twitter-full:latest .
 
 # Commit running container to image
 commit-mysql:
-	docker commit mysql-server williamodinson/twitter:latest
+	docker commit twitter-full williamodinson/twitter-full:latest
 
 # Push image to Docker Hub
 push-mysql:
-	docker push williamodinson/twitter:latest
+	docker push williamodinson/twitter-full:latest
 
 # Sync database: backup, build, and push
 sync-mysql: backup-mysql build-mysql push-mysql
@@ -49,8 +50,8 @@ sync-mysql: backup-mysql build-mysql push-mysql
 
 # Stop MySQL container
 stop-mysql:
-	docker stop mysql-server
-	docker rm mysql-server
+	docker stop twitter-full
+	docker rm twitter-full
 
 clean: stop-mysql
 	docker volume prune -f
