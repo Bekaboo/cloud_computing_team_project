@@ -10,7 +10,7 @@ COPY go.mod go.sum* ./
 RUN go mod download
 
 # Copy source code
-COPY . .
+COPY ./web/qrcode ./web/qrcode
 
 # Build the Go program
 RUN CGO_ENABLED=0 GOOS=linux go build -o qrcode-server ./web/qrcode
