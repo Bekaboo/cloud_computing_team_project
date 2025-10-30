@@ -47,12 +47,13 @@ CREATE INDEX idx_from_to_type_timestamp ON contacts(from_user, to_user, contact_
 
 -- ================================================================
 -- 3. INTERACTION_SCORES Table
---    Pre-calculated interaction scores between user pairs
+--    Stores reply_count and retweet_count between user pairs
 -- ================================================================
 CREATE TABLE interaction_scores (
     from_user VARCHAR(32) NOT NULL,
     to_user VARCHAR(32) NOT NULL,
-    interaction_score DECIMAL(10, 5) NOT NULL,
+    reply_count INT NOT NULL,
+    retweet_count INT NOT NULL,
     PRIMARY KEY (from_user, to_user)
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4

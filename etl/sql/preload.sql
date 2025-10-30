@@ -30,7 +30,8 @@ ROW_FORMAT=DYNAMIC;
 CREATE TABLE interaction_scores (
     from_user VARCHAR(32) NOT NULL,
     to_user VARCHAR(32) NOT NULL,
-    interaction_score DECIMAL(10, 5) NOT NULL
+    reply_count INT NOT NULL,
+    retweet_count INT NOT NULL
 ) ENGINE=InnoDB
 DEFAULT CHARSET=utf8mb4
 COLLATE=utf8mb4_unicode_ci

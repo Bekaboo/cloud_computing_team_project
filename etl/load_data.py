@@ -150,7 +150,7 @@ class MySQLDataLoader:
         logger.info(f"Found {len(parquet_files)} parquet file(s)")
 
         total_rows = 0
-        columns = ["from_user", "to_user", "interaction_score"]
+        columns = ["from_user", "to_user", "reply_count", "retweet_count"]
 
         for file_idx, parquet_path in enumerate(parquet_files, 1):
             logger.info(
@@ -168,7 +168,8 @@ class MySQLDataLoader:
                     data_row = (
                         str(row["from_user"]),
                         str(row["to_user"]),
-                        float(row["interaction_score"]),
+                        int(row["reply_count"]),
+                        int(row["retweet_count"]),
                     )
                     batch_data.append(data_row)
 
