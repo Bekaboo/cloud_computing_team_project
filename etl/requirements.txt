@@ -1,0 +1,14 @@
+cramjam==2.11.0
+fastparquet==2024.11.0
+fsspec==2025.9.0
+numpy==2.3.4
+packaging==25.0
+pandas==2.3.3
+pyarrow==22.0.0
+PyMySQL==1.1.2
+python-dateutil==2.9.0.post0
+pytz==2025.2
+six==1.17.0
+SQLAlchemy==2.0.44
+typing_extensions==4.15.0
+tzdata==2025.2
