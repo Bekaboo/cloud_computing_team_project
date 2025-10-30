@@ -233,7 +233,7 @@ object TwitterETL {
         )
     }
 
-    /** Calculate interaction score between users Score = log(1 + 2 * reply_count + retweet_count)
+    /** Calculate interaction counts between users Stores reply_count and retweet_count separately
       */
     def calculateInteractionScores(contacts: DataFrame): DataFrame = {
         // Count interactions by type
@@ -249,18 +249,13 @@ object TwitterETL {
             .na
             .fill(0)
 
-        // Calculate interaction score
-        // Score = log(1 + 2 * reply_count + retweet_count)
-        val scores = pivoted.withColumn(
-            "interaction_score",
-            log(
-                lit(1.0) +
-                    lit(2.0) * coalesce(col("reply"), lit(0)) +
-                    coalesce(col("retweet"), lit(0))
-            )
+        // Keep reply_count and retweet_count as separate columns
+        pivoted.select(
+            col("from_user"),
+            col("to_user"),
+            coalesce(col("reply"), lit(0)).as("reply_count"),
+            coalesce(col("retweet"), lit(0)).as("retweet_count")
         )
-
-        scores.select("from_user", "to_user", "interaction_score")
     }
 
     /** Load excluded hashtags from resources file
