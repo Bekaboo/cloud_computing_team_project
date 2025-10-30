@@ -270,10 +270,15 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 	}
 
 	// Scan scores from second query
+	// Special Case: Skip self-interaction to avoid double-counting
 	for rows2.Next() {
 		var fromUser string
 		var replyCount, retweetCount int
 		if err := rows2.Scan(&fromUser, &replyCount, &retweetCount); err != nil {
+			continue
+		}
+		// Skip if fromUser is the same as queryUser (self-interaction)
+		if fromUser == queryUser {
 			continue
 		}
 		interactions[fromUser].ReplyCount += replyCount
