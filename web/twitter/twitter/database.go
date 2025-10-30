@@ -3,6 +3,7 @@ package twitter
 import (
 	"database/sql"
 	"fmt"
+	"math"
 	"os"
 	"strings"
 
@@ -199,15 +200,26 @@ func scanContactRows(rows *sql.Rows, contacts *[]ContactTweet) {
 	}
 }
 
-// GetInteractionScores retrieves interaction scores for multiple user pairs.
+// GetInteractionScores retrieves interaction counts for multiple user pairs and calculates combined scores.
+// For each user pair, it sums interactions in both directions: A->B and B->A
 func GetInteractionScores(queryUser string, otherUsers []string) (map[string]float64, error) {
 	// Early return if no users to query
 	if len(otherUsers) == 0 {
 		return make(map[string]float64), nil
 	}
 
-	// Initialize result map
-	scores := make(map[string]float64, len(otherUsers))
+	// Maps to store counts for both directions
+	type InteractionCounts struct {
+		ReplyCount   int
+		RetweetCount int
+	}
+
+	interactions := make(map[string]*InteractionCounts, len(otherUsers))
+
+	// Initialize all users
+	for _, otherUser := range otherUsers {
+		interactions[otherUser] = &InteractionCounts{}
+	}
 
 	// Build placeholders and arguments for IN clause
 	placeholders := make([]string, len(otherUsers))
@@ -218,8 +230,8 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 		args[i+1] = otherUser
 	}
 
-	// Query 1: Get scores where queryUser sent interactions to others
-	query1 := fmt.Sprintf(`SELECT to_user, interaction_score
+	// Query 1: Get counts where queryUser sent interactions to others (A -> B)
+	query1 := fmt.Sprintf(`SELECT to_user, reply_count, retweet_count
 		FROM interaction_scores
 		WHERE from_user = ? AND to_user IN (%s)`, strings.Join(placeholders, ","))
 
@@ -231,11 +243,12 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 	// Scan scores from first query
 	for rows1.Next() {
 		var toUser string
-		var score float64
-		if err := rows1.Scan(&toUser, &score); err != nil {
+		var replyCount, retweetCount int
+		if err := rows1.Scan(&toUser, &replyCount, &retweetCount); err != nil {
 			continue
 		}
-		scores[toUser] = score
+		interactions[toUser].ReplyCount += replyCount
+		interactions[toUser].RetweetCount += retweetCount
 	}
 	rows1.Close()
 
@@ -246,8 +259,8 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 		args2[i] = otherUser
 	}
 
-	// Query 2: Get scores where others sent interactions to queryUser
-	query2 := fmt.Sprintf(`SELECT from_user, interaction_score
+	// Query 2: Get counts where others sent interactions to queryUser (B -> A)
+	query2 := fmt.Sprintf(`SELECT from_user, reply_count, retweet_count
 		FROM interaction_scores
 		WHERE from_user IN (%s) AND to_user = ?`, strings.Join(placeholders, ","))
 
@@ -256,19 +269,25 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 		return nil, err
 	}
 
-	// Scan scores from second query, only adding if not already present
-	// This prioritizes the first direction (queryUser -> others)
+	// Scan scores from second query
 	for rows2.Next() {
 		var fromUser string
-		var score float64
-		if err := rows2.Scan(&fromUser, &score); err != nil {
+		var replyCount, retweetCount int
+		if err := rows2.Scan(&fromUser, &replyCount, &retweetCount); err != nil {
 			continue
 		}
-		if _, exists := scores[fromUser]; !exists {
-			scores[fromUser] = score
-		}
+		interactions[fromUser].ReplyCount += replyCount
+		interactions[fromUser].RetweetCount += retweetCount
 	}
 	rows2.Close()
+
+	// Calculate interaction score: log(1 + 2 * total_reply_count + total_retweet_count)
+	scores := make(map[string]float64, len(otherUsers))
+	for otherUser, counts := range interactions {
+		weightedCount := 2*counts.ReplyCount + counts.RetweetCount
+		score := math.Log(1.0 + float64(weightedCount))
+		scores[otherUser] = score
+	}
 
 	return scores, nil
 }
