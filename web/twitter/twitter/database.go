@@ -151,7 +151,7 @@ func GetContactTweetsForUsers(userID string, otherUserIDs []string, contactType 
 	`, inClause)
 
 	// Build arguments for second query
-	args2 := make([]interface{}, 0, len(otherUserIDs)+3)
+	args2 := make([]any, 0, len(otherUserIDs)+3)
 	args2 = append(args2, userID)
 	for _, otherUserID := range otherUserIDs {
 		args2 = append(args2, otherUserID)
@@ -223,7 +223,7 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 
 	// Build placeholders and arguments for IN clause
 	placeholders := make([]string, len(otherUsers))
-	args := make([]interface{}, len(otherUsers)+1)
+	args := make([]any, len(otherUsers)+1)
 	args[0] = queryUser
 	for i, otherUser := range otherUsers {
 		placeholders[i] = "?"
@@ -253,7 +253,7 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 	rows1.Close()
 
 	// Build arguments for second query (order is different)
-	args2 := make([]interface{}, len(otherUsers)+1)
+	args2 := make([]any, len(otherUsers)+1)
 	args2[len(args2)-1] = queryUser // queryUser goes at the end for this query
 	for i, otherUser := range otherUsers {
 		args2[i] = otherUser
@@ -307,7 +307,7 @@ func GetUserHashtags(userIDs []string) (map[string]map[string]int, error) {
 
 	// Build placeholders and arguments for IN clause
 	placeholders := make([]string, len(userIDs))
-	args := make([]interface{}, len(userIDs))
+	args := make([]any, len(userIDs))
 	for i, userID := range userIDs {
 		placeholders[i] = "?"
 		args[i] = userID
@@ -393,7 +393,7 @@ func GetUserInfo(userIDs []string) (map[string]struct{ ScreenName, Description s
 
 	// Build placeholders and arguments for IN clause
 	placeholders := make([]string, len(userIDs))
-	args := make([]interface{}, len(userIDs))
+	args := make([]any, len(userIDs))
 	for i, userID := range userIDs {
 		placeholders[i] = "?"
 		args[i] = userID
