@@ -7,28 +7,21 @@ import (
 )
 
 // CalculateHashtagScore calculates the hashtag similarity score between two users.
-func CalculateHashtagScore(fromUser, toUser string) (float64, error) {
+func CalculateHashtagScore(fromUser, toUser string, allUserHashtags map[string]map[string]int) float64 {
 	// Same user always gets a score of 1.0
 	if fromUser == toUser {
-		return 1.0, nil
+		return 1.0
 	}
 
-	// Fetch hashtags for both users from the database
-	fromHashtags, err := GetUserHashtags([]string{fromUser})
-	if err != nil {
-		return 1.0, err
-	}
-
-	toHashtags, err := GetUserHashtags([]string{toUser})
-	if err != nil {
-		return 1.0, err
-	}
+	// Get hashtags from pre-fetched map
+	fromHashtags := allUserHashtags[fromUser]
+	toHashtags := allUserHashtags[toUser]
 
 	// Count total occurrences of shared hashtags
 	// For each common hashtag, add both users' counts
 	sameTagCount := 0
-	for tag, fromCount := range fromHashtags[fromUser] {
-		if toCount, exists := toHashtags[toUser][tag]; exists {
+	for tag, fromCount := range fromHashtags {
+		if toCount, exists := toHashtags[tag]; exists {
 			sameTagCount += fromCount + toCount
 		}
 	}
@@ -36,10 +29,10 @@ func CalculateHashtagScore(fromUser, toUser string) (float64, error) {
 	// Apply logarithmic scoring for counts above threshold
 	if sameTagCount > 10 {
 		score := 1.0 + math.Log(1.0+float64(sameTagCount)-10.0)
-		return score, nil
+		return score
 	}
 
-	return 1.0, nil
+	return 1.0
 }
 
 // CalculateKeywordsScore calculates the keywords score based on phrase and hashtag matches in contact tweets.

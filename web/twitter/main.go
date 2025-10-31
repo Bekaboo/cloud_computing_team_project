@@ -97,6 +97,16 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Batch fetch hashtags for all users
+	allUserIDs := make([]string, 0, len(connectedUserIDs)+1)
+	allUserIDs = append(allUserIDs, params.UserID)
+	allUserIDs = append(allUserIDs, connectedUserIDs...)
+	allUserHashtags, err := twitter.GetUserHashtags(allUserIDs)
+	if err != nil {
+		http.Error(w, "Database error", http.StatusInternalServerError)
+		return
+	}
+
 	// Calculate scores for each connected user and build results
 	var results []twitter.UserResult
 	for otherUser := range contactsByUser {
@@ -106,11 +116,7 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 		interactionScore := interactionScores[otherUser]
 
 		// Calculate hashtag similarity score
-		hashtagScore, err := twitter.CalculateHashtagScore(params.UserID, otherUser)
-		if err != nil {
-			http.Error(w, "Database error", http.StatusInternalServerError)
-			return
-		}
+		hashtagScore := twitter.CalculateHashtagScore(params.UserID, otherUser, allUserHashtags)
 
 		// Calculate keywords score based on phrase and hashtag matches
 		keywordsScore := twitter.CalculateKeywordsScore(userContacts, params.Phrase, params.Hashtag, params.Type)
