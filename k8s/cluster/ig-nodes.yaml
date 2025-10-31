@@ -18,5 +18,5 @@ spec:
     service: qrcode
     role: node
   subnets:
-  - us-east-1a
-  - us-east-1b
+    - us-east-1a
+    - us-east-1b

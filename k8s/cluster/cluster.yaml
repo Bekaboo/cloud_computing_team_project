@@ -292,7 +292,7 @@ spec:
                 ],
                 "Resource": "*"
             }
-      ]  
+      ]
   # kubectl API server is exposed through a load balancer, so that in case
   # of a master node replacement, the API endpoint would remain the same
   # even if the public DNS of the master instance has changed
