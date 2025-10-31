@@ -22,9 +22,7 @@ type UserResult struct {
 	Score            float64
 }
 
-// InteractionScore represents pre-calculated interaction score
-type InteractionScore struct {
-	FromUser         string
-	ToUser           string
-	InteractionScore float64
+type UserInfo struct {
+	ScreenName  string
+	Description string
 }

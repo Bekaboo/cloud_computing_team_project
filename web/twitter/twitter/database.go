@@ -385,10 +385,10 @@ func parseHashtags(hashtagsText string) map[string]int {
 // GetUserInfo retrieves screen names and descriptions for multiple users.
 // This function retrieves user info in batch to avoid N+1 query issues.
 // Also as the Spark ETL process already retrieved the latest user info, there will be no need for further processing.
-func GetUserInfo(userIDs []string) (map[string]struct{ ScreenName, Description string }, error) {
+func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
 	// Early return if no users to query
 	if len(userIDs) == 0 {
-		return make(map[string]struct{ ScreenName, Description string }), nil
+		return make(map[string]UserInfo), nil
 	}
 
 	// Build placeholders and arguments for IN clause
@@ -411,7 +411,7 @@ func GetUserInfo(userIDs []string) (map[string]struct{ ScreenName, Description s
 	defer rows.Close()
 
 	// Initialize result map
-	result := make(map[string]struct{ ScreenName, Description string }, len(userIDs))
+	result := make(map[string]UserInfo, len(userIDs))
 
 	// Scan user info for each user
 	for rows.Next() {
@@ -423,7 +423,7 @@ func GetUserInfo(userIDs []string) (map[string]struct{ ScreenName, Description s
 		}
 
 		// Convert NULL strings to empty strings and store in result
-		result[userID] = struct{ ScreenName, Description string }{
+		result[userID] = UserInfo{
 			ScreenName:  screenName.String,
 			Description: description.String,
 		}
