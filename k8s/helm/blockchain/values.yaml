@@ -1,68 +1,28 @@
-# Default values file - optimized for m6g.large ARM architecture
 replicaCount: 21
 
 image:
   repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain
   pullPolicy: Always
-  # Override image tag, defaults to Chart appVersion
   tag: "latest"
 
-# Image pull secrets (if needed)
-imagePullSecrets: []
-
-# Service account configuration
-serviceAccount:
-  create: false
-  annotations: {}
-  name: ""
-
-# Pod security context
-podSecurityContext:
-  runAsNonRoot: true
-  runAsUser: 1000
-  fsGroup: 1000
-
-# Container security context
-securityContext:
-  capabilities:
-    drop:
-    - ALL
-  readOnlyRootFilesystem: true
-  allowPrivilegeEscalation: false
-
-# Service configuration
 service:
-  # Choose service type: ClusterIP (for ALB) or LoadBalancer (for NLB)
-  type: LoadBalancer  # Changed to LoadBalancer for NLB
+  type: LoadBalancer
   port: 80
   targetPort: 8080
-  annotations:
-    # Network Load Balancer configuration
-    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
-    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
-    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
-    service.beta.kubernetes.io/aws-load-balancer-backend-protocol: "tcp"
+  loadBalancerType: "nlb"
+  loadBalancerScheme: "internet-facing"
+  crossZoneLoadBalancing: "true"
+  backendProtocol: "tcp"
 
-# Ingress configuration (for ALB)
 ingress:
-  enabled: false  # Disabled for NLB
+  enabled: false
   className: "alb"
-  annotations:
-    alb.ingress.kubernetes.io/scheme: internet-facing
-    alb.ingress.kubernetes.io/target-type: ip
-    # Optional: Health check configuration
-    alb.ingress.kubernetes.io/healthcheck-path: /blockchain?cc=eJyLjgUAARUAuQ==
-    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "10"
-    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: "5"
-    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
-    alb.ingress.kubernetes.io/unhealthy-threshold-count: "3"
-  hosts:
-    - paths:
-        path: /blockchain
-        pathType: Prefix
-  tls: []
+  path: /blockchain
+  pathType: Prefix
+  scheme: "internet-facing"
+  targetType: "ip"
+  healthcheckPath: "/blockchain?cc=eJyLjgUAARUAuQ=="
 
-# Resource limits - optimized for ARM architecture
 resources:
   limits:
     cpu: 800m
@@ -71,36 +31,9 @@ resources:
     cpu: 500m
     memory: 1024Mi
 
-# Autoscaling configuration
-autoscaling:
-  enabled: true
-  minReplicas: 21
-  maxReplicas: 21
-  targetCPUUtilizationPercentage: 70  # Balanced scaling
-  targetMemoryUtilizationPercentage: 75
-
-# Node selector - ensure scheduling to ARM nodes
 nodeSelector:
-  kubernetes.io/arch: arm64
+  arch: arm64
 
-# Toleration configuration
-tolerations: []
-
-# Affinity configuration - spread deployment for high availability
-affinity:
-  podAntiAffinity:
-    preferredDuringSchedulingIgnoredDuringExecution:
-    - weight: 100
-      podAffinityTerm:
-        labelSelector:
-          matchExpressions:
-          - key: app
-            operator: In
-            values:
-            - blockchain
-        topologyKey: kubernetes.io/hostname
-
-# Environment variables
 env:
   TEAM_NAME: "NoodleHead"
   TEAM_ACCOUNT_ID: "549291472022"
@@ -108,45 +41,14 @@ env:
   RSA_E: "1097844002039"
   RSA_D: "343710770439"
 
-# Health check configuration
 livenessProbe:
-  httpGet:
-    path: /blockchain?cc=eJyLjgUAARUAuQ==
-    port: http
+  path: /blockchain?cc=eJyLjgUAARUAuQ==
   initialDelaySeconds: 10
   periodSeconds: 10
   timeoutSeconds: 5
-  successThreshold: 1
-  failureThreshold: 3
 
 readinessProbe:
-  httpGet:
-    path: /blockchain?cc=eJyLjgUAARUAuQ==
-    port: http
+  path: /blockchain?cc=eJyLjgUAARUAuQ==
   initialDelaySeconds: 5
   periodSeconds: 5
   timeoutSeconds: 3
-  successThreshold: 1
-  failureThreshold: 3
-
-# Pod Disruption Budget
-podDisruptionBudget:
-  enabled: true
-  minAvailable: 3
-  # maxUnavailable: 2
-
-# Service monitor (if using Prometheus)
-serviceMonitor:
-  enabled: false
-  interval: 30s
-  path: /metrics
-
-# ConfigMap
-configMap:
-  enabled: false
-  data: {}
-
-# Secrets
-secrets:
-  enabled: false
-  data: {}
