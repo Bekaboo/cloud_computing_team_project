@@ -2,7 +2,6 @@ package twitter
 
 import (
 	"math"
-	"strconv"
 	"strings"
 )
 
@@ -114,47 +113,4 @@ func countHashtagMatches(hashtagsText, targetHashtag string) int {
 func CalculateFinalScore(interactionScore, hashtagScore, keywordsScore float64) float64 {
 	score := interactionScore * hashtagScore * keywordsScore
 	return math.Round(score*100000) / 100000
-}
-
-// GetLatestContactTweet finds the latest contact tweet between two users.
-func GetLatestContactTweet(contacts []ContactTweet, queryUser, otherUser, contactType string) *ContactTweet {
-	var latest *ContactTweet
-
-	for i := range contacts {
-		c := &contacts[i]
-
-		// Check if this contact involves both users (in either direction)
-		isRelevant := false
-		if c.FromUser == queryUser && c.ToUser == otherUser {
-			isRelevant = true
-		} else if c.ToUser == queryUser && c.FromUser == otherUser {
-			isRelevant = true
-		}
-
-		if !isRelevant {
-			continue
-		}
-
-		// Filter by contact type if not "both"
-		if contactType != "both" && c.ContactType != contactType {
-			continue
-		}
-
-		// Update latest based on timestamp, then tweet ID for tie-breaking
-		if latest == nil {
-			latest = c
-		} else if c.TweetTimestamp > latest.TweetTimestamp {
-			latest = c
-		} else if c.TweetTimestamp == latest.TweetTimestamp {
-
-			// Tie-break by tweet ID (higher ID is more recent)
-			cID, _ := strconv.ParseInt(c.TweetID, 10, 64)
-			latestID, _ := strconv.ParseInt(latest.TweetID, 10, 64)
-			if cID > latestID {
-				latest = c
-			}
-		}
-	}
-
-	return latest
 }

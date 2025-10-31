@@ -83,7 +83,8 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 		contactsByUser[otherUser] = append(contactsByUser[otherUser], *contact)
 	}
 
-	// Batch fetch interaction scores for all connected users
+	latestContactByUser := GetLatestContactTweetByUser(typeFilteredContacts, params.UserID, params.Type)
+
 	interactionScores, err := twitter.GetInteractionScores(params.UserID, connectedUserIDs)
 	if err != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
@@ -129,9 +130,8 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		// Find the latest contact tweet that matches the type filter
-		latestContact := twitter.GetLatestContactTweet(typeFilteredContacts, params.UserID, otherUser, params.Type)
-		if latestContact == nil {
+		latestContact, exists := latestContactByUser[otherUser]
+		if !exists {
 			continue
 		}
 
@@ -166,7 +166,51 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 	respondWithResults(w, results)
 }
 
-// parseQueryParams
+// GetLatestContactTweetByUser finds the latest contact tweet for each user with queried user.
+func GetLatestContactTweetByUser(contacts []twitter.ContactTweet, queryUser, contactType string) map[string]*twitter.ContactTweet {
+
+	// Map of other user ID to their latest contact tweet with the queried user
+	latestContact := make(map[string]*twitter.ContactTweet)
+
+	for i := range contacts {
+		c := &contacts[i]
+
+		var otherUser string
+
+		// Check if this contact involves both users
+		if c.FromUser == queryUser {
+			otherUser = c.ToUser
+		} else if c.ToUser == queryUser {
+			otherUser = c.FromUser
+		} else {
+			continue
+		}
+
+		// Filter by contact type if not "both"
+		if contactType != "both" && c.ContactType != contactType {
+			continue
+		}
+
+		// Update latest based on timestamp, then tweet ID for tie-breaking
+		current, exists := latestContact[otherUser]
+		if !exists {
+			latestContact[otherUser] = c
+		} else if c.TweetTimestamp > current.TweetTimestamp {
+			latestContact[otherUser] = c
+		} else if c.TweetTimestamp == current.TweetTimestamp {
+
+			// Tie-break by tweet ID (higher ID is more recent)
+			cID, _ := strconv.ParseInt(c.TweetID, 10, 64)
+			currentID, _ := strconv.ParseInt(current.TweetID, 10, 64)
+			if cID > currentID {
+				latestContact[otherUser] = c
+			}
+		}
+	}
+
+	return latestContact
+}
+
 func parseQueryParams(r *http.Request) (*RequestParams, error) {
 	query := r.URL.Query()
 
