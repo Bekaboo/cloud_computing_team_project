@@ -13,7 +13,7 @@ spec:
   rootVolumeSize: 20
   rootVolumeType: gp2
   cloudLabels:
-    project: twitter-phase-1
+    project: twitter-phase-2
     team: NoodleHead
     service: qrcode
     role: node

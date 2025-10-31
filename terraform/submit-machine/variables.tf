@@ -14,7 +14,7 @@ variable "ami_id" {
 
 # Update "project_tag" to match the tagging requirement of the ongoing project
 variable "project_tag" {
-  default = "twitter-phase-1"
+  default = "twitter-phase-2"
 }
 
 # Update "key_name" with the key pair name for SSH connection

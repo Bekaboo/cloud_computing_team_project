@@ -308,7 +308,7 @@ spec:
   # These labels would be applied to the EC2 instances, EBS volumes and
   # API load balancer
   cloudLabels:
-    project: twitter-phase-1
+    project: twitter-phase-2
     team: NoodleHead
     service: qrcode
   cloudProvider: aws
