@@ -13,7 +13,7 @@ resource "aws_s3_bucket" "bucket" {
   bucket        = "kops-state-store-${random_string.id.result}"
   force_destroy = true
   tags = {
-    Project = "twitter-phase-1"
+    Project = "twitter-phase-2"
   }
 }
 resource "aws_s3_bucket_versioning" "bucket" {

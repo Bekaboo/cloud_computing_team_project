@@ -13,10 +13,10 @@ spec:
   rootVolumeSize: 20
   rootVolumeType: gp2
   cloudLabels:
-    project: twitter-phase-1
+    project: twitter-phase-2
     team: NoodleHead
     service: qrcode
     role: node
   subnets:
-  - us-east-1a
-  - us-east-1b
+    - us-east-1a
+    - us-east-1b

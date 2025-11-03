@@ -21,7 +21,7 @@ gcloud dataproc clusters create cluster-ba94 \
   --worker-boot-disk-size 200 \
   --image-version 2.2-debian12 \
   --scopes 'https://www.googleapis.com/auth/cloud-platform' \
-  --labels project=twitter-phase-1 \
+  --labels project=twitter-phase-2 \
   --project ccteamproject-twitteretl
 ```
 
