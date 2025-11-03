@@ -25,6 +25,12 @@ type RequestParams struct {
 	Hashtag string
 }
 
+// HandleHealthRequest handles the /twitter/health endpoint
+func HandleHealthRequest(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("OK"))
+}
+
 // HandleTwitterRequest handles the /twitter endpoint
 func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 	// Parse and validate query parameters
@@ -294,6 +300,7 @@ func main() {
 	defer twitter.CloseDatabase()
 
 	http.HandleFunc("/twitter", HandleTwitterRequest)
+	http.HandleFunc("/twitter/health", HandleHealthRequest)
 
 	log.Printf("Starting twitter service on port %d", *port)
 	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%d", *port), nil))
