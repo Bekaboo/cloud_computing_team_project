@@ -1,4 +1,4 @@
-.PHONY: run-mysql stop-mysql full-build-mysql clean
+.PHONY: run-mysql stop-mysql full-build-mysql clean ecr-login run-twitter-full
 
 # Start MySQL container in local development environment
 run-mysql:
@@ -58,8 +58,26 @@ full-build-mysql:
 	@echo "Full build completed and pushed to ECR!"
 
 # Remove local RDB files and stop containers
-
 clean: stop-mysql
 	rm -f backup.sql
 	docker builder prune -af
 	docker volume prune -f
+
+# Start MySQL container with local volume mount and optimized settings
+run-twitter-full:
+	docker run -d \
+		--platform linux/arm64 \
+		--name twitter-full \
+		-e MYSQL_ROOT_PASSWORD=dbroot \
+		-e MYSQL_DATABASE=twitter \
+		-e MYSQL_USER=william18652 \
+		-e MYSQL_PASSWORD=dbroot \
+		-p 3306:3306 \
+		-v "$$(pwd)/mysql:/var/lib/mysql" \
+		549291472022.dkr.ecr.us-east-1.amazonaws.com/twitter-full:latest \
+		--innodb-redo-log-capacity=16G \
+		--innodb-buffer-pool-instances=2 \
+		--innodb-buffer-pool-size=5G \
+		--table-open-cache=4000 \
+		--max-allowed-packet=256M \
+		--skip-log-bin
