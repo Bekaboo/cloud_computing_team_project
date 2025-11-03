@@ -37,6 +37,9 @@ func InitDatabase() error {
 		return fmt.Errorf("failed to ping database: %w", err)
 	}
 
+	// Initialize caches
+	initCaches()
+
 	return nil
 }
 
@@ -297,18 +300,34 @@ func GetInteractionScores(queryUser string, otherUsers []string) (map[string]flo
 	return scores, nil
 }
 
-// GetUserHashtags retrieves hashtags for multiple users from the user_hashtags table.
-// Also this retrieves the hashtag counts in batch.
+// GetUserHashtags retrieves hashtags for multiple users from the user_hashtags table with caching.
 func GetUserHashtags(userIDs []string) (map[string]map[string]int, error) {
 	// Early return if no users to query
 	if len(userIDs) == 0 {
 		return make(map[string]map[string]int), nil
 	}
 
-	// Build placeholders and arguments for IN clause
-	placeholders := make([]string, len(userIDs))
-	args := make([]any, len(userIDs))
-	for i, userID := range userIDs {
+	result := make(map[string]map[string]int, len(userIDs))
+	uncachedUserIDs := make([]string, 0, len(userIDs))
+
+	// Check cache first
+	for _, userID := range userIDs {
+		if hashtags, found := userHashtagsCacheStore.get(userID); found {
+			result[userID] = hashtags
+		} else {
+			uncachedUserIDs = append(uncachedUserIDs, userID)
+		}
+	}
+
+	// If all users were cached, return immediately
+	if len(uncachedUserIDs) == 0 {
+		return result, nil
+	}
+
+	// Query database for uncached users
+	placeholders := make([]string, len(uncachedUserIDs))
+	args := make([]any, len(uncachedUserIDs))
+	for i, userID := range uncachedUserIDs {
 		placeholders[i] = "?"
 		args[i] = userID
 	}
@@ -324,8 +343,8 @@ func GetUserHashtags(userIDs []string) (map[string]map[string]int, error) {
 	}
 	defer rows.Close()
 
-	result := make(map[string]map[string]int, len(userIDs))
-
+	// Store fetched data in cache with mutex protection for writes
+	cacheMutex.Lock()
 	for rows.Next() {
 		var userID, hashtagsText string
 		if err := rows.Scan(&userID, &hashtagsText); err != nil {
@@ -334,14 +353,19 @@ func GetUserHashtags(userIDs []string) (map[string]map[string]int, error) {
 
 		hashtags := parseHashtags(hashtagsText)
 		result[userID] = hashtags
+		userHashtagsCacheStore.set(userID, hashtags)
 	}
 
 	// Ensure all requested users have an entry, even if empty
-	for _, userID := range userIDs {
+	for _, userID := range uncachedUserIDs {
 		if _, exists := result[userID]; !exists {
-			result[userID] = make(map[string]int)
+			emptyHashtags := make(map[string]int)
+			result[userID] = emptyHashtags
+			userHashtagsCacheStore.set(userID, emptyHashtags)
 		}
 	}
+
+	cacheMutex.Unlock()
 
 	return result, nil
 }
@@ -382,7 +406,7 @@ func parseHashtags(hashtagsText string) map[string]int {
 	return hashtags
 }
 
-// GetUserInfo retrieves screen names and descriptions for multiple users.
+// GetUserInfo retrieves screen names and descriptions for multiple users with caching.
 // This function retrieves user info in batch to avoid N+1 query issues.
 // Also as the Spark ETL process already retrieved the latest user info, there will be no need for further processing.
 func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
@@ -391,10 +415,27 @@ func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
 		return make(map[string]UserInfo), nil
 	}
 
-	// Build placeholders and arguments for IN clause
-	placeholders := make([]string, len(userIDs))
-	args := make([]any, len(userIDs))
-	for i, userID := range userIDs {
+	result := make(map[string]UserInfo, len(userIDs))
+	uncachedUserIDs := make([]string, 0, len(userIDs))
+
+	// Check cache first
+	for _, userID := range userIDs {
+		if info, found := userInfoCacheStore.get(userID); found {
+			result[userID] = info
+		} else {
+			uncachedUserIDs = append(uncachedUserIDs, userID)
+		}
+	}
+
+	// If all users were cached, return immediately
+	if len(uncachedUserIDs) == 0 {
+		return result, nil
+	}
+
+	// Query database for uncached users
+	placeholders := make([]string, len(uncachedUserIDs))
+	args := make([]any, len(uncachedUserIDs))
+	for i, userID := range uncachedUserIDs {
 		placeholders[i] = "?"
 		args[i] = userID
 	}
@@ -410,10 +451,8 @@ func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
 	}
 	defer rows.Close()
 
-	// Initialize result map
-	result := make(map[string]UserInfo, len(userIDs))
-
-	// Scan user info for each user
+	// Store fetched data in cache with mutex protection for writes
+	cacheMutex.Lock()
 	for rows.Next() {
 		var userID string
 		var screenName, description sql.NullString
@@ -422,12 +461,14 @@ func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
 			continue
 		}
 
-		// Convert NULL strings to empty strings and store in result
-		result[userID] = UserInfo{
+		info := UserInfo{
 			ScreenName:  screenName.String,
 			Description: description.String,
 		}
+		result[userID] = info
+		userInfoCacheStore.set(userID, info)
 	}
+	cacheMutex.Unlock()
 
 	return result, nil
 }
