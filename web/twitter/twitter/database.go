@@ -343,8 +343,7 @@ func GetUserHashtags(userIDs []string) (map[string]map[string]int, error) {
 	}
 	defer rows.Close()
 
-	// Store fetched data in cache with mutex protection for writes
-	cacheMutex.Lock()
+	// Store fetched data in cache with mutex protection
 	for rows.Next() {
 		var userID, hashtagsText string
 		if err := rows.Scan(&userID, &hashtagsText); err != nil {
@@ -364,8 +363,6 @@ func GetUserHashtags(userIDs []string) (map[string]map[string]int, error) {
 			userHashtagsCacheStore.set(userID, emptyHashtags)
 		}
 	}
-
-	cacheMutex.Unlock()
 
 	return result, nil
 }
@@ -451,8 +448,7 @@ func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
 	}
 	defer rows.Close()
 
-	// Store fetched data in cache with mutex protection for writes
-	cacheMutex.Lock()
+	// Store fetched data in cache with mutex protection
 	for rows.Next() {
 		var userID string
 		var screenName, description sql.NullString
@@ -468,7 +464,6 @@ func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
 		result[userID] = info
 		userInfoCacheStore.set(userID, info)
 	}
-	cacheMutex.Unlock()
 
 	return result, nil
 }
