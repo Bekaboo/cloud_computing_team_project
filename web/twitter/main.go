@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -292,8 +293,17 @@ func respondWithResults(w http.ResponseWriter, results []twitter.UserResult) {
 
 func main() {
 	port := flag.Int("port", 8080, "Port to listen on")
+	quiet := flag.Bool("q", false, "Quiet mode")
 	flag.Parse()
 
+	// In quiet mode, discard all log output
+	if *quiet {
+		log.SetOutput(io.Discard)
+	}
+
+	log.Println("Connecting to database...")
+
+	// Initialize MySQL database
 	if err := twitter.InitDatabase(); err != nil {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
@@ -302,6 +312,6 @@ func main() {
 	http.HandleFunc("/twitter", HandleTwitterRequest)
 	http.HandleFunc("/twitter/health", HandleHealthRequest)
 
-	log.Printf("Starting twitter service on port %d", *port)
+	fmt.Printf("twitter service started on port %d\n", *port)
 	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%d", *port), nil))
 }
