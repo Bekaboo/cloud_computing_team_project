@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/twitter/twitter"
 )
@@ -98,19 +99,36 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Batch fetch user info for all connected users
-	allUserInfo, err := twitter.GetUserInfo(connectedUserIDs)
-	if err != nil {
+	// Parallel fetch user info and hashtags
+	var allUserInfo map[string]twitter.UserInfo
+	var allUserHashtags map[string]map[string]int
+	var userInfoErr, hashtagsErr error
+	var wg sync.WaitGroup
+
+	wg.Add(2)
+
+	// Fetch user info in parallel
+	go func() {
+		defer wg.Done()
+		allUserInfo, userInfoErr = twitter.GetUserInfo(connectedUserIDs)
+	}()
+
+	// Fetch hashtags in parallel
+	go func() {
+		defer wg.Done()
+		allUserIDs := make([]string, 0, len(connectedUserIDs)+1)
+		allUserIDs = append(allUserIDs, params.UserID)
+		allUserIDs = append(allUserIDs, connectedUserIDs...)
+		allUserHashtags, hashtagsErr = twitter.GetUserHashtags(allUserIDs)
+	}()
+
+	wg.Wait()
+
+	if userInfoErr != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
-
-	// Batch fetch hashtags for all users
-	allUserIDs := make([]string, 0, len(connectedUserIDs)+1)
-	allUserIDs = append(allUserIDs, params.UserID)
-	allUserIDs = append(allUserIDs, connectedUserIDs...)
-	allUserHashtags, err := twitter.GetUserHashtags(allUserIDs)
-	if err != nil {
+	if hashtagsErr != nil {
 		http.Error(w, "Database error", http.StatusInternalServerError)
 		return
 	}
