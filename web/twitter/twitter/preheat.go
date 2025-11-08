@@ -1,92 +1,73 @@
 package twitter
 
 import (
-	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
 )
 
-// PreheatHighInteractionUsersCache loads cache data from CSV files.
+// PreheatHighInteractionUsersCache loads cache data from JSON files.
 func PreheatHighInteractionUsersCache(userInfoPath, userHashtagsPath string) error {
-	if err := loadUserInfoFromCSV(userInfoPath); err != nil {
+	if err := loadUserInfoFromJSON(userInfoPath); err != nil {
 		return fmt.Errorf("failed to load user info: %w", err)
 	}
-
-	if err := loadUserHashtagsFromCSV(userHashtagsPath); err != nil {
+	if err := loadUserHashtagsFromJSON(userHashtagsPath); err != nil {
 		return fmt.Errorf("failed to load user hashtags: %w", err)
 	}
 
 	return nil
 }
 
-// loadUserInfoFromCSV reads user_info.csv and loads into cache
-func loadUserInfoFromCSV(filepath string) error {
+// loadUserInfoFromJSON reads user_info.json and loads into cache
+func loadUserInfoFromJSON(filepath string) error {
 	file, err := os.Open(filepath)
 	if err != nil {
 		return fmt.Errorf("failed to open file: %w", err)
 	}
 	defer file.Close()
 
-	reader := csv.NewReader(file)
-
-	// Skip header row
-	if _, err := reader.Read(); err != nil {
-		return fmt.Errorf("failed to read header: %w", err)
+	// JSON structure: map[user_id]{"screen_name": "...", "description": "..."}
+	var data map[string]struct {
+		ScreenName  string `json:"screen_name"`
+		Description string `json:"description"`
 	}
 
-	for {
-		record, err := reader.Read()
-		if err != nil {
-			break
-		}
-
-		if len(record) < 3 {
-			continue
-		}
-
-		userID := record[0]
-		screenName := record[1]
-		description := record[2]
-
-		info := UserInfo{
-			ScreenName:  screenName,
-			Description: description,
-		}
-		userInfoCacheStore.set(userID, info)
+	decoder := json.NewDecoder(file)
+	if err := decoder.Decode(&data); err != nil {
+		return fmt.Errorf("failed to decode JSON: %w", err)
 	}
+
+	// Load into cache
+	for userID, info := range data {
+		userInfoCacheStore.set(userID, UserInfo{
+			ScreenName:  info.ScreenName,
+			Description: info.Description,
+		})
+	}
+
 	log.Printf("Loaded %d user info entries into cache", len(userInfoCacheStore.data))
 	return nil
 }
 
-// loadUserHashtagsFromCSV reads user_hashtags.csv and loads into cache
-func loadUserHashtagsFromCSV(filepath string) error {
+// loadUserHashtagsFromJSON reads user_hashtags.json and loads into cache
+func loadUserHashtagsFromJSON(filepath string) error {
 	file, err := os.Open(filepath)
 	if err != nil {
 		return fmt.Errorf("failed to open file: %w", err)
 	}
 	defer file.Close()
 
-	reader := csv.NewReader(file)
+	// JSON structure: map[user_id]"hashtags_string"
+	var data map[string]string
 
-	// Skip header row
-	if _, err := reader.Read(); err != nil {
-		return fmt.Errorf("failed to read header: %w", err)
+	decoder := json.NewDecoder(file)
+	if err := decoder.Decode(&data); err != nil {
+		return fmt.Errorf("failed to decode JSON: %w", err)
 	}
 
-	for {
-		record, err := reader.Read()
-		if err != nil {
-			break
-		}
-
-		if len(record) < 2 {
-			continue
-		}
-
-		userID := record[0]
-		hashtagsText := record[1]
-
+	// Load into cache
+	for userID, hashtagsText := range data {
 		hashtags := parseHashtags(hashtagsText)
 		userHashtagsCacheStore.set(userID, hashtags)
 	}

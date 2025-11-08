@@ -343,8 +343,8 @@ func main() {
 	}
 	defer twitter.CloseDatabase()
 
-	// Preheat cache from CSV files
-	if err := twitter.PreheatHighInteractionUsersCache("web/twitter/user_info.csv", "web/twitter/user_hashtags.csv"); err != nil {
+	// Preheat cache from JSON files
+	if err := twitter.PreheatHighInteractionUsersCache("web/twitter/user_info.json", "web/twitter/user_hashtags.json"); err != nil {
 		log.Fatalf("Failed to preheat cache: %v", err)
 	}
 
