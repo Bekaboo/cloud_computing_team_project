@@ -22,6 +22,13 @@ resource "aws_security_group" "twitter_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -48,6 +55,8 @@ resource "aws_instance" "twitter_instance" {
     }
   }
 
+  user_data = file("${path.module}/setup.sh")
+
   tags = {
     project = var.project_tag
     Name    = "${var.project_tag}-instance"
@@ -56,6 +65,7 @@ resource "aws_instance" "twitter_instance" {
 
 resource "aws_ebs_volume" "twitter_volume" {
   availability_zone = aws_instance.twitter_instance.availability_zone
+  snapshot_id       = var.snapshot_id
   size              = var.ebs_volume_size
   type              = "gp2"
 
@@ -69,16 +79,4 @@ resource "aws_volume_attachment" "twitter_attachment" {
   device_name = "/dev/sdf"
   volume_id   = aws_ebs_volume.twitter_volume.id
   instance_id = aws_instance.twitter_instance.id
-}
-
-output "instance_id" {
-  value = aws_instance.twitter_instance.id
-}
-
-output "instance_public_ip" {
-  value = aws_instance.twitter_instance.public_ip
-}
-
-output "volume_id" {
-  value = aws_ebs_volume.twitter_volume.id
 }
