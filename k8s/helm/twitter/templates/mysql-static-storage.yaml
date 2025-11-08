@@ -1,0 +1,45 @@
+{{- if .Values.mysql.enabled }}
+{{- range $i, $vol := .Values.mysql.storage.volumes }}
+---
+# PV for mysql-{{ $i }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv-{{ $i }}
+spec:
+  capacity:
+    storage: {{ $.Values.mysql.storage.size }}
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  csi:
+    driver: ebs.csi.aws.com
+    fsType: ext4
+    volumeHandle: {{ $vol.volumeId }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: topology.kubernetes.io/zone
+          operator: In
+          values:
+          - {{ $vol.zone }}
+---
+# PVC for mysql-{{ $i }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: data-mysql-{{ $i }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ $.Values.mysql.storage.size }}
+  storageClassName: ""
+  volumeName: mysql-pv-{{ $i }}
+{{- end }}
+{{- end }}

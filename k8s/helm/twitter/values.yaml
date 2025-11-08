@@ -3,10 +3,10 @@ teamAwsId: "549291472022"
 
 # Twitter Service Configuration
 twitter:
-  replicaCount: 10
+  replicaCount: 7
   image:
     repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/twitter
-    tag: manual
+    tag: latest
     pullPolicy: Always
   service:
     type: LoadBalancer
@@ -20,25 +20,37 @@ twitter:
       memory: "3584Mi"
       cpu: "900m"
 
-# MySQL Configuration (内部K8s部署)
+# MySQL Configuration
 mysql:
   enabled: true
-  replicaCount: 1
+  replicaCount: 7
   image:
     repository: mysql
     tag: "8.0"
     pullPolicy: IfNotPresent
   
-  # EBS存储配置
   storage:
-    volumeId: vol-07de1d7a0d1f3c267  # 从 snap-0ade56f823ac5a05b 创建的 volume
     size: 20Gi
+    volumes:
+      - volumeId: "vol-052e22e7b09708394"
+        zone: "us-east-1a"
+      - volumeId: "vol-096b5f404842af9b5"
+        zone: "us-east-1a"
+      - volumeId: "vol-0b725c3190fb3124f"
+        zone: "us-east-1a"
+      - volumeId: "vol-0888b7b230146185b"
+        zone: "us-east-1b"
+      - volumeId: "vol-0520bee1228c39c08"
+        zone: "us-east-1b"
+      - volumeId: "vol-07442b8c055b976cd"
+        zone: "us-east-1b"
+      - volumeId: "vol-02a9cd622d18473b1"
+        zone: "us-east-1b"
   
   service:
     port: 3306
     type: ClusterIP
   
-  # 数据库认证
   auth:
     rootPassword: dbroot
     database: twitter
@@ -53,13 +65,13 @@ mysql:
       memory: "4Gi"
       cpu: "1000m"
 
-# Image Pull Secrets for ECR
+# Image Pull Secrets
 imagePullSecrets:
   - name: ecr-secret
 
-# Network Load Balancer Configuration
+# NLB Configuration
 nlb:
   annotations:
-    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
-    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
-    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+    "service.beta.kubernetes.io/aws-load-balancer-type": "nlb"
+    "service.beta.kubernetes.io/aws-load-balancer-scheme": "internet-facing"
+    "service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled": "true"

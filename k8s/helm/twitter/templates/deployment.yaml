@@ -5,35 +5,55 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     app: twitter
-    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
-    release: {{ .Release.Name }}
-    project: twitter-phase-2
-    team: {{ .Values.teamName }}
 spec:
-  replicas: {{ .Values.twitter.replicaCount }}
+  replicas: 7
   selector:
     matchLabels:
       app: twitter
-      release: {{ .Release.Name }}
   template:
     metadata:
       labels:
         app: twitter
-        release: {{ .Release.Name }}
-        project: twitter-phase-2
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values:
+                - twitter
+            topologyKey: kubernetes.io/hostname
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
+              - key: node-role.kubernetes.io/master
+                operator: DoesNotExist
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - mysql
+              topologyKey: kubernetes.io/hostname
       containers:
       - name: twitter
         image: "{{ .Values.twitter.image.repository }}:{{ .Values.twitter.image.tag }}"
         imagePullPolicy: {{ .Values.twitter.image.pullPolicy }}
         ports:
-        - name: http
-          containerPort: 8080
-          protocol: TCP
+        - containerPort: 8080
         env:
         - name: TEAM_NAME
           value: "{{ .Values.teamName }}"
@@ -43,14 +63,14 @@ spec:
           value: "mysql-service"
         - name: MYSQL_PORT
           value: "3306"
-        - name: MYSQL_NAME        
+        - name: MYSQL_NAME
           value: "twitter"
-        - name: MYSQL_USER        
+        - name: MYSQL_USER
           valueFrom:
             secretKeyRef:
               name: mysql-secret
               key: username
-        - name: MYSQL_PASSWORD    
+        - name: MYSQL_PASSWORD
           valueFrom:
             secretKeyRef:
               name: mysql-secret
@@ -60,12 +80,12 @@ spec:
         livenessProbe:
           httpGet:
             path: /twitter/health
-            port: http
+            port: 8080
           initialDelaySeconds: 30
           periodSeconds: 10
         readinessProbe:
           httpGet:
             path: /twitter/health
-            port: http
+            port: 8080
           initialDelaySeconds: 5
           periodSeconds: 5

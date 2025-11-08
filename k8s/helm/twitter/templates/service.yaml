@@ -8,7 +8,6 @@ metadata:
   labels:
     app: twitter
     chart: {{ .Chart.Name }}-{{ .Chart.Version }}
-    release: {{ .Release.Name }}
     project: twitter-phase-2
     team: NoodleHead
 spec:
@@ -20,4 +19,3 @@ spec:
     name: http
   selector:
     app: twitter
-    release: {{ .Release.Name }}
