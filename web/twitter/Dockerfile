@@ -29,6 +29,9 @@ WORKDIR /app
 # Copy the binary from builder
 COPY --from=builder /app/twitter-server .
 
+# Copy CSV files from builder
+COPY --from=builder /app/web/twitter/*.csv ./web/twitter/
+
 # Expose default port
 EXPOSE 8080
 
