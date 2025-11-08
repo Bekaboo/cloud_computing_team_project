@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: blockchain-service
+  labels:
+    app: blockchain
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type:
+      {{ .Values.service.loadBalancerType | quote }}
+    service.beta.kubernetes.io/aws-load-balancer-scheme:
+      {{ .Values.service.loadBalancerScheme | quote }}
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled:
+      {{ .Values.service.crossZoneLoadBalancing | quote }}
+    service.beta.kubernetes.io/aws-load-balancer-backend-protocol:
+      {{ .Values.service.backendProtocol | quote }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app: blockchain
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+      protocol: TCP
+      name: http

@@ -4,20 +4,3 @@ description: High-performance blockchain validation service for ARM64 architectu
 type: application
 version: 2.0.0
 appVersion: "latest"
-
-# Dependencies (if needed)
-dependencies: []
-
-# Keywords
-keywords:
-  - blockchain
-  - arm64
-  - aws
-  - kubernetes
-
-# Annotations
-annotations:
-  # Supported architectures
-  "artifacthub.io/architectures": |
-    - arm64
-    - amd64
