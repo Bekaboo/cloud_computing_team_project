@@ -8,13 +8,11 @@
 # This data is outputted when "terraform apply" is called,
 # and can be queried using the "terraform output" command.
 
-output "instance_id" {
-  description = "The instance ID"
-  value       = aws_instance.student_on_demand_instance.id
-}
-
 output "instance_address" {
   description = "The public DNS address of the instance"
   value       = aws_instance.student_on_demand_instance.public_dns
 }
 
+output "ssh_command" {
+  value = "ssh -i ${var.key_name}.pem ubuntu@${aws_instance.student_on_demand_instance.public_ip}"
+}

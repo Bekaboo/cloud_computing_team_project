@@ -75,9 +75,21 @@ resource "aws_instance" "student_on_demand_instance" {
 
   tags = local.common_tags
   root_block_device {
-    volume_type           = "gp3"
+    volume_type           = "gp2"
     volume_size           = 8
     delete_on_termination = true
     tags                  = local.common_tags
   }
+
+  user_data = <<-EOF
+              #!/bin/bash
+              cd /home/ubuntu
+              wget https://clouddeveloper.blob.core.windows.net/f25-cloud-developer/team-project/submitter/submitter
+              chmod +x submitter
+
+              # Add environment variables to bashrc
+              echo 'export SUBMISSION_USERNAME="${var.submission_username}"' >> /home/ubuntu/.bashrc
+              echo 'export SUBMISSION_PASSWORD="${var.submission_password}"' >> /home/ubuntu/.bashrc
+              chown ubuntu:ubuntu /home/ubuntu/.bashrc
+              EOF
 }

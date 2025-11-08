@@ -24,3 +24,11 @@ variable "key_name" {
   default = "noodlehead-phase1"
 }
 
+# Submission credentials
+variable "submission_username" {
+  sensitive = true
+}
+
+variable "submission_password" {
+  sensitive = true
+}
