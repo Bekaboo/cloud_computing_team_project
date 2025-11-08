@@ -343,6 +343,11 @@ func main() {
 	}
 	defer twitter.CloseDatabase()
 
+	// Preheat cache from CSV files
+	if err := twitter.PreheatHighInteractionUsersCache("web/twitter/user_info.csv", "web/twitter/user_hashtags.csv"); err != nil {
+		log.Fatalf("Failed to preheat cache: %v", err)
+	}
+
 	fmt.Printf("twitter service started on port %d\n", *port)
 	log.Fatal(fasthttp.ListenAndServe(fmt.Sprintf(":%d", *port), requestHandler))
 }

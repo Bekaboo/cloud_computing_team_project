@@ -352,15 +352,16 @@ func GetUserHashtags(userIDs []string) (map[string]map[string]int, error) {
 
 		hashtags := parseHashtags(hashtagsText)
 		result[userID] = hashtags
-		userHashtagsCacheStore.set(userID, hashtags)
+		// userHashtagsCacheStore.set(userID, hashtags)
 	}
 
 	// Ensure all requested users have an entry, even if empty
 	for _, userID := range uncachedUserIDs {
 		if _, exists := result[userID]; !exists {
-			emptyHashtags := make(map[string]int)
-			result[userID] = emptyHashtags
-			userHashtagsCacheStore.set(userID, emptyHashtags)
+			// emptyHashtags := make(map[string]int)
+			// result[userID] = emptyHashtags
+			// userHashtagsCacheStore.set(userID, emptyHashtags)
+			result[userID] = make(map[string]int)
 		}
 	}
 
@@ -462,7 +463,7 @@ func GetUserInfo(userIDs []string) (map[string]UserInfo, error) {
 			Description: description.String,
 		}
 		result[userID] = info
-		userInfoCacheStore.set(userID, info)
+		// userInfoCacheStore.set(userID, info)
 	}
 
 	return result, nil
