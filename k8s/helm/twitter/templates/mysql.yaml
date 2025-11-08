@@ -1,10 +1,11 @@
+{{- if .Values.mysql.enabled }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mysql
   namespace: {{ .Release.Namespace }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.mysql.replicaCount }}
   selector:
     matchLabels:
       app: mysql
@@ -13,41 +14,30 @@ spec:
       labels:
         app: mysql
     spec:
-      # 确保Pod调度到us-east-1a（EBS卷所在的AZ）
       nodeSelector:
         topology.kubernetes.io/zone: us-east-1a
       containers:
       - name: mysql
-        image: mysql:8.0
+        image: "{{ .Values.mysql.image.repository }}:{{ .Values.mysql.image.tag }}"
+        imagePullPolicy: {{ .Values.mysql.image.pullPolicy }}
         env:
         - name: MYSQL_ROOT_PASSWORD
-          value: {{ .Values.mysql.auth.rootPassword }}
+          value: {{ .Values.mysql.auth.rootPassword | quote }}
         - name: MYSQL_DATABASE
-          value: {{ .Values.mysql.auth.database }}
+          value: {{ .Values.mysql.auth.database | quote }}
         - name: MYSQL_USER
-          value: {{ .Values.mysql.auth.username }}
+          value: {{ .Values.mysql.auth.username | quote }}
         - name: MYSQL_PASSWORD
-          value: {{ .Values.mysql.auth.password }}
+          value: {{ .Values.mysql.auth.password | quote }}
         ports:
-        - containerPort: 3306
-        # 添加卷挂载
+        - containerPort: {{ .Values.mysql.service.port }}
+        resources:
+          {{- toYaml .Values.mysql.resources | nindent 10 }}
         volumeMounts:
         - name: mysql-data
           mountPath: /var/lib/mysql
-      # 添加EBS卷
       volumes:
       - name: mysql-data
-        awsElasticBlockStore:
-          volumeID: {{ .Values.mysql.storage.volumeId }}
-          fsType: ext4
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: mysql-service
-  namespace: {{ .Release.Namespace }}
-spec:
-  ports:
-  - port: 3306
-  selector:
-    app: mysql
+        persistentVolumeClaim:
+          claimName: mysql-pvc-fresh
+{{- end }}

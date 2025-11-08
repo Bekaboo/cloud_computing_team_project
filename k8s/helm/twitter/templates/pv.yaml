@@ -1,0 +1,26 @@
+{{- if .Values.mysql.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv-fresh
+spec:
+  capacity:
+    storage: {{ .Values.mysql.storage.size }}
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  csi:
+    driver: ebs.csi.aws.com
+    fsType: ext4
+    volumeHandle: {{ .Values.mysql.storage.volumeId }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: topology.kubernetes.io/zone
+          operator: In
+          values:
+          - us-east-1a
+{{- end }}

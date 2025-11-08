@@ -31,11 +31,8 @@ mysql:
   
   # EBS存储配置
   storage:
-    # EBS快照ID
-    snapshotId: snap-0ade56f823ac5a05b
-    volumeId: vol-0e02bcb943f0b2531
+    volumeId: vol-0ae739a3d5d667fbf  # 从 snap-0ade56f823ac5a05b 创建的 volume
     size: 20Gi
-    storageClass: gp2
   
   service:
     port: 3306
