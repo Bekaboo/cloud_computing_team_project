@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      # 确保Pod调度到us-east-1a（EBS卷所在的AZ）
+      nodeSelector:
+        topology.kubernetes.io/zone: us-east-1a
+      containers:
+      - name: mysql
+        image: mysql:8.0
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          value: {{ .Values.mysql.auth.rootPassword }}
+        - name: MYSQL_DATABASE
+          value: {{ .Values.mysql.auth.database }}
+        - name: MYSQL_USER
+          value: {{ .Values.mysql.auth.username }}
+        - name: MYSQL_PASSWORD
+          value: {{ .Values.mysql.auth.password }}
+        ports:
+        - containerPort: 3306
+        # 添加卷挂载
+        volumeMounts:
+        - name: mysql-data
+          mountPath: /var/lib/mysql
+      # 添加EBS卷
+      volumes:
+      - name: mysql-data
+        awsElasticBlockStore:
+          volumeID: {{ .Values.mysql.storage.volumeId }}
+          fsType: ext4
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-service
+  namespace: {{ .Release.Namespace }}
+spec:
+  ports:
+  - port: 3306
+  selector:
+    app: mysql
