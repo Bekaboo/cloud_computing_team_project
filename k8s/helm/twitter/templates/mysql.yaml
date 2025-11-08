@@ -22,13 +22,19 @@ spec:
         imagePullPolicy: {{ .Values.mysql.image.pullPolicy }}
         env:
         - name: MYSQL_ROOT_PASSWORD
-          value: {{ .Values.mysql.auth.rootPassword | quote }}
-        - name: MYSQL_DATABASE
-          value: {{ .Values.mysql.auth.database | quote }}
-        - name: MYSQL_USER
-          value: {{ .Values.mysql.auth.username | quote }}
-        - name: MYSQL_PASSWORD
-          value: {{ .Values.mysql.auth.password | quote }}
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: root-password
+        command: ["mysqld"] 
+        args:
+        - --datadir=/var/lib/mysql/mysql-data
+        - --innodb-redo-log-capacity=1G
+        - --innodb-buffer-pool-instances=1
+        - --innodb-buffer-pool-size=2G
+        - --table-open-cache=4000
+        - --max-allowed-packet=256M
+        - --skip-log-bin
         ports:
         - containerPort: {{ .Values.mysql.service.port }}
         resources:

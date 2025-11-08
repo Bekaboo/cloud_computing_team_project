@@ -1,0 +1,322 @@
+# ===== templates/mysqlService.yaml =====
+{{- if .Values.mysql.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-service
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: mysql
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+spec:
+  type: {{ .Values.mysql.service.type }}
+  ports:
+  - port: {{ .Values.mysql.service.port }}
+    targetPort: {{ .Values.mysql.service.port }}
+    protocol: TCP
+    name: mysql
+  selector:
+    app: mysql
+{{- end }}
+
+# ===== Chart.yaml =====
+apiVersion: v2
+name: twitter-service
+description: Twitter Service
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+
+# ===== templates/configmap.yaml =====
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: twitter
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+data:
+  team-name: {{ .Values.teamName | quote }}
+  team-aws-id: {{ .Values.teamAwsId | quote }}
+  db-host: "mysql-service"
+  db-port: {{ .Values.mysql.service.port | quote }}
+  db-name: {{ .Values.mysql.auth.database | quote }}
+
+# ===== templates/deployment.yaml =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twitter
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: twitter
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+    project: twitter-phase-2
+    team: {{ .Values.teamName }}
+spec:
+  replicas: {{ .Values.twitter.replicaCount }}
+  selector:
+    matchLabels:
+      app: twitter
+      release: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: twitter
+        release: {{ .Release.Name }}
+        project: twitter-phase-2
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: twitter
+        image: "{{ .Values.twitter.image.repository }}:{{ .Values.twitter.image.tag }}"
+        imagePullPolicy: {{ .Values.twitter.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: TEAM_NAME
+          value: "{{ .Values.teamName }}"
+        - name: TEAM_ACCOUNT_ID
+          value: "{{ .Values.teamAwsId }}"
+        - name: MYSQL_HOST
+          value: "mysql-service"
+        - name: MYSQL_PORT
+          value: "3306"
+        - name: MYSQL_NAME        
+          value: "twitter"
+        - name: MYSQL_USER        
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: username
+        - name: MYSQL_PASSWORD    
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: password
+        resources:
+          {{- toYaml .Values.twitter.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /twitter/health
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /twitter/health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 5
+
+# ===== templates/mysql.yaml =====
+{{- if .Values.mysql.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.mysql.replicaCount }}
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      nodeSelector:
+        topology.kubernetes.io/zone: us-east-1a
+      containers:
+      - name: mysql
+        image: "{{ .Values.mysql.image.repository }}:{{ .Values.mysql.image.tag }}"
+        imagePullPolicy: {{ .Values.mysql.image.pullPolicy }}
+        # env:
+        # - name: MYSQL_ALLOW_EMPTY_PASSWORD
+        #   value: "yes"
+        # - name: MYSQL_ROOT_HOST
+        #   value: "%"
+        command: ["mysqld"] 
+        args:
+        - --innodb-redo-log-capacity=1G
+        - --innodb-buffer-pool-instances=1
+        - --innodb-buffer-pool-size=2G
+        - --table-open-cache=4000
+        - --max-allowed-packet=256M
+        - --skip-log-bin
+        ports:
+        - containerPort: {{ .Values.mysql.service.port }}
+        resources:
+          {{- toYaml .Values.mysql.resources | nindent 10 }}
+        volumeMounts:
+        - name: mysql-data
+          mountPath: /var/lib/mysql
+      volumes:
+      - name: mysql-data
+        persistentVolumeClaim:
+          claimName: mysql-pvc-fresh
+{{- end }}
+
+# ===== templates/pv.yaml =====
+{{- if .Values.mysql.enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: mysql-pv-fresh
+spec:
+  capacity:
+    storage: {{ .Values.mysql.storage.size }}
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  csi:
+    driver: ebs.csi.aws.com
+    fsType: ext4
+    volumeHandle: {{ .Values.mysql.storage.volumeId }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+      - matchExpressions:
+        - key: topology.kubernetes.io/zone
+          operator: In
+          values:
+          - us-east-1a
+{{- end }}
+
+# ===== templates/pvc.yaml =====
+{{- if .Values.mysql.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-pvc-fresh
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.mysql.storage.size }}
+  storageClassName: ""
+  volumeName: mysql-pv-fresh
+{{- end }}
+
+# ===== templates/secret.yaml =====
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mysql-secret
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: mysql
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+type: Opaque
+data:
+  username: {{ .Values.mysql.auth.username | b64enc | quote }}
+  password: {{ .Values.mysql.auth.password | b64enc | quote }}
+  root-password: {{ .Values.mysql.auth.rootPassword | b64enc | quote }}
+
+# ===== templates/service.yaml =====
+apiVersion: v1
+kind: Service
+metadata:
+  name: twitter-service
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- toYaml .Values.nlb.annotations | nindent 4 }}
+  labels:
+    app: twitter
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+    project: twitter-phase-2
+    team: NoodleHead
+spec:
+  type: {{ .Values.twitter.service.type }}
+  ports:
+  - port: {{ .Values.twitter.service.port }}
+    targetPort: {{ .Values.twitter.service.targetPort }}
+    protocol: TCP
+    name: http
+  selector:
+    app: twitter
+    release: {{ .Release.Name }}
+
+# ===== values.yaml =====
+teamName: NoodleHead
+teamAwsId: "549291472022"
+
+# Twitter Service Configuration
+twitter:
+  replicaCount: 10
+  image:
+    repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/twitter
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: LoadBalancer
+    port: 80
+    targetPort: 8080
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "500m"
+    limits:
+      memory: "512Mi"
+      cpu: "1000m"
+
+# MySQL Configuration (内部K8s部署)
+mysql:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: mysql
+    tag: "8.0"
+    pullPolicy: IfNotPresent
+  
+  # EBS存储配置
+  storage:
+    volumeId: vol-07de1d7a0d1f3c267  # 从 snap-0ade56f823ac5a05b 创建的 volume
+    size: 20Gi
+  
+  service:
+    port: 3306
+    type: ClusterIP
+  
+  # 数据库认证
+  auth:
+    rootPassword: dbroot
+    database: twitter
+    username: william18652
+    password: dbroot
+  
+  resources:
+    requests:
+      memory: "4Gi"
+      cpu: "1000m"
+    limits:
+      memory: "4Gi"
+      cpu: "1000m"
+
+# Image Pull Secrets for ECR
+imagePullSecrets:
+  - name: ecr-secret
+
+# Network Load Balancer Configuration
+nlb:
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+    service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"
+

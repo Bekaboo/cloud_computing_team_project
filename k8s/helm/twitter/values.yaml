@@ -6,19 +6,19 @@ twitter:
   replicaCount: 10
   image:
     repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/twitter
-    tag: latest
-    pullPolicy: IfNotPresent
+    tag: manual
+    pullPolicy: Always
   service:
     type: LoadBalancer
     port: 80
     targetPort: 8080
   resources:
     requests:
-      memory: "256Mi"
-      cpu: "500m"
+      memory: "3584Mi"
+      cpu: "900m"
     limits:
-      memory: "512Mi"
-      cpu: "1000m"
+      memory: "3584Mi"
+      cpu: "900m"
 
 # MySQL Configuration (内部K8s部署)
 mysql:
@@ -31,7 +31,7 @@ mysql:
   
   # EBS存储配置
   storage:
-    volumeId: vol-0ae739a3d5d667fbf  # 从 snap-0ade56f823ac5a05b 创建的 volume
+    volumeId: vol-07de1d7a0d1f3c267  # 从 snap-0ade56f823ac5a05b 创建的 volume
     size: 20Gi
   
   service:
@@ -41,7 +41,7 @@ mysql:
   # 数据库认证
   auth:
     rootPassword: dbroot
-    database: twitter-db
+    database: twitter
     username: william18652
     password: dbroot
   

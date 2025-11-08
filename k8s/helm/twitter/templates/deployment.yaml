@@ -39,18 +39,18 @@ spec:
           value: "{{ .Values.teamName }}"
         - name: TEAM_ACCOUNT_ID
           value: "{{ .Values.teamAwsId }}"
-        - name: MYSQL_HOST        # 改为 MYSQL_HOST
+        - name: MYSQL_HOST
           value: "mysql-service"
-        - name: MYSQL_PORT        # 改为 MYSQL_PORT
-          value: "{{ .Values.mysql.service.port }}"
-        - name: MYSQL_NAME        # 改为 MYSQL_NAME（注意是NAME不是DATABASE）
-          value: "{{ .Values.mysql.auth.database }}"
-        - name: MYSQL_USER        # 改为 MYSQL_USER
+        - name: MYSQL_PORT
+          value: "3306"
+        - name: MYSQL_NAME        
+          value: "twitter"
+        - name: MYSQL_USER        
           valueFrom:
             secretKeyRef:
               name: mysql-secret
               key: username
-        - name: MYSQL_PASSWORD    # 改为 MYSQL_PASSWORD
+        - name: MYSQL_PASSWORD    
           valueFrom:
             secretKeyRef:
               name: mysql-secret
