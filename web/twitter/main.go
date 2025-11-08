@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net/http"
-	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -14,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/twitter/twitter"
+	"github.com/valyala/fasthttp"
 )
 
 var teamName = os.Getenv("TEAM_NAME")
@@ -28,30 +27,31 @@ type RequestParams struct {
 }
 
 // HandleHealthRequest handles the /twitter/health endpoint
-func HandleHealthRequest(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("OK"))
+func HandleHealthRequest(ctx *fasthttp.RequestCtx) {
+	ctx.SetStatusCode(fasthttp.StatusOK)
+	ctx.WriteString("OK")
 }
 
 // HandleTwitterRequest handles the /twitter endpoint
-func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
+func HandleTwitterRequest(ctx *fasthttp.RequestCtx) {
 	// Parse and validate query parameters
-	params, err := parseQueryParams(r)
+	params, err := parseQueryParams(ctx)
 	if err != nil {
-		respondInvalid(w)
+		respondInvalid(ctx)
 		return
 	}
 
 	// Get all users that have interactions with the query user
 	connectedUserIDs, err := twitter.GetConnectedUserIDs(params.UserID)
 	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		ctx.WriteString("Database error")
 		return
 	}
 
 	// If no connected users found, return empty results
 	if len(connectedUserIDs) == 0 {
-		respondWithResults(w, []twitter.UserResult{})
+		respondWithResults(ctx, []twitter.UserResult{})
 		return
 	}
 
@@ -59,7 +59,8 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 	// We fetch "both" types here to have all contacts for grouping by user
 	allContacts, err := twitter.GetContactTweetsForUsers(params.UserID, connectedUserIDs, "both")
 	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		ctx.WriteString("Database error")
 		return
 	}
 
@@ -95,7 +96,8 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 
 	interactionScores, err := twitter.GetInteractionScores(params.UserID, connectedUserIDs)
 	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		ctx.WriteString("Database error")
 		return
 	}
 
@@ -125,11 +127,14 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 	wg.Wait()
 
 	if userInfoErr != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		ctx.WriteString("Database error")
 		return
 	}
+
 	if hashtagsErr != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		ctx.WriteString("Database error")
 		return
 	}
 
@@ -188,7 +193,7 @@ func HandleTwitterRequest(w http.ResponseWriter, r *http.Request) {
 		return userIDi > userIDj
 	})
 
-	respondWithResults(w, results)
+	respondWithResults(ctx, results)
 }
 
 // GetLatestContactTweetByUser finds the latest contact tweet for each user with queried user.
@@ -236,11 +241,11 @@ func GetLatestContactTweetByUser(contacts []twitter.ContactTweet, queryUser, con
 	return latestContact
 }
 
-func parseQueryParams(r *http.Request) (*RequestParams, error) {
-	query := r.URL.Query()
+func parseQueryParams(ctx *fasthttp.RequestCtx) (*RequestParams, error) {
+	args := ctx.QueryArgs()
 
 	// Extract and validate user_id, must be a valid integer
-	userID := query.Get("user_id")
+	userID := string(args.Peek("user_id"))
 	if userID == "" {
 		return nil, fmt.Errorf("missing user_id")
 	}
@@ -249,20 +254,16 @@ func parseQueryParams(r *http.Request) (*RequestParams, error) {
 	}
 
 	// Extract and validate type, must be "reply", "retweet", or "both"
-	contactType := query.Get("type")
+	contactType := string(args.Peek("type"))
 	if contactType != "reply" && contactType != "retweet" && contactType != "both" {
 		return nil, fmt.Errorf("invalid type")
 	}
 
-	// Extract and URL-decoded phrase
-	phraseEncoded := query.Get("phrase")
-	phrase, err := url.QueryUnescape(phraseEncoded)
-	if err != nil {
-		return nil, fmt.Errorf("invalid phrase encoding")
-	}
+	// Extract phrase
+	phrase := string(args.Peek("phrase"))
 
 	// Extract and validate hashtag
-	hashtag := query.Get("hashtag")
+	hashtag := string(args.Peek("hashtag"))
 	if hashtag == "" {
 		return nil, fmt.Errorf("missing hashtag")
 	}
@@ -276,19 +277,20 @@ func parseQueryParams(r *http.Request) (*RequestParams, error) {
 }
 
 // respondInvalid sends an invalid request response
-func respondInvalid(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
+func respondInvalid(ctx *fasthttp.RequestCtx) {
+	ctx.SetContentType("text/plain; charset=utf-8")
+	ctx.SetStatusCode(fasthttp.StatusOK)
 	response := fmt.Sprintf("%s,%s\nINVALID", teamName, teamAccountID)
-	w.Write([]byte(response))
+	ctx.WriteString(response)
 }
 
 // respondWithResults formats and sends the results response
-func respondWithResults(w http.ResponseWriter, results []twitter.UserResult) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
+func respondWithResults(ctx *fasthttp.RequestCtx, results []twitter.UserResult) {
+	ctx.SetContentType("text/plain; charset=utf-8")
+	ctx.SetStatusCode(fasthttp.StatusOK)
 
 	var sb strings.Builder
+
 	// Write header with team info
 	sb.WriteString(fmt.Sprintf("%s,%s\n", teamName, teamAccountID))
 
@@ -299,14 +301,28 @@ func respondWithResults(w http.ResponseWriter, results []twitter.UserResult) {
 			result.ScreenName,
 			result.Description,
 			result.ContactTweetText))
+
 		// Add newline between rows
 		if i < len(results)-1 {
 			sb.WriteString("\n")
 		}
 	}
 
-	responseBody := sb.String()
-	w.Write([]byte(responseBody))
+	ctx.WriteString(sb.String())
+}
+
+func requestHandler(ctx *fasthttp.RequestCtx) {
+	path := string(ctx.Path())
+
+	switch path {
+	case "/twitter":
+		HandleTwitterRequest(ctx)
+	case "/twitter/health":
+		HandleHealthRequest(ctx)
+	default:
+		ctx.SetStatusCode(fasthttp.StatusNotFound)
+		ctx.WriteString("Not Found")
+	}
 }
 
 func main() {
@@ -327,9 +343,6 @@ func main() {
 	}
 	defer twitter.CloseDatabase()
 
-	http.HandleFunc("/twitter", HandleTwitterRequest)
-	http.HandleFunc("/twitter/health", HandleHealthRequest)
-
 	fmt.Printf("twitter service started on port %d\n", *port)
-	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%d", *port), nil))
+	log.Fatal(fasthttp.ListenAndServe(fmt.Sprintf(":%d", *port), requestHandler))
 }
