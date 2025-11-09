@@ -32,19 +32,19 @@ mysql:
   storage:
     size: 20Gi
     volumes:
-      - volumeId: "vol-052e22e7b09708394"
+      - volumeId: "vol-0fdabf9e008e01a2d"
         zone: "us-east-1a"
-      - volumeId: "vol-096b5f404842af9b5"
+      - volumeId: "vol-0e971aaa56e54d87a"
         zone: "us-east-1a"
-      - volumeId: "vol-0b725c3190fb3124f"
+      - volumeId: "vol-072e341e67183c3ad"
         zone: "us-east-1a"
-      - volumeId: "vol-0888b7b230146185b"
+      - volumeId: "vol-0a29ef0ab3c3bd820"
         zone: "us-east-1b"
-      - volumeId: "vol-0520bee1228c39c08"
+      - volumeId: "vol-0d62594b2d894e265"
         zone: "us-east-1b"
-      - volumeId: "vol-07442b8c055b976cd"
+      - volumeId: "vol-043af91b254f89f74"
         zone: "us-east-1b"
-      - volumeId: "vol-02a9cd622d18473b1"
+      - volumeId: "vol-01dfec05eededf20e"
         zone: "us-east-1b"
   
   service:
