@@ -1,10 +1,9 @@
-output "attachment_info" {
-  description = "Volume attachment information"
+output "volume_info" {
+  description = "Created volume information"
   value = {
-    for k, v in aws_volume_attachment.worker_attachments : k => {
-      volume_id   = v.volume_id
-      instance_id = v.instance_id
-      device_name = v.device_name
+    for k, v in aws_ebs_volume.worker_volumes : k => {
+      volume_id         = v.id
+      availability_zone = v.availability_zone
     }
   }
 }

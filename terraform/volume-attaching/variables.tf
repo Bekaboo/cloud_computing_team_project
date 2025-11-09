@@ -11,7 +11,7 @@ variable "volume_size" {
 variable "worker_nodes" {
   description = "Worker nodes configuration with instance ID and availability zone"
   type = map(object({
-    instance_id       = string
+    instance_id       = optional(string)
     availability_zone = string
   }))
 }
