@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: twitter-service
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- toYaml .Values.nlb.annotations | nindent 4 }}
+  labels:
+    app: twitter
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    project: twitter-phase-2
+    team: NoodleHead
+spec:
+  type: {{ .Values.twitter.service.type }}
+  ports:
+  - port: {{ .Values.twitter.service.port }}
+    targetPort: {{ .Values.twitter.service.targetPort }}
+    protocol: TCP
+    name: http
+  selector:
+    app: twitter

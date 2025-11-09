@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: twitter
+    chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+    release: {{ .Release.Name }}
+data:
+  team-name: {{ .Values.teamName | quote }}
+  team-aws-id: {{ .Values.teamAwsId | quote }}
+  db-host: "mysql-service"
+  db-port: {{ .Values.mysql.service.port | quote }}
+  db-name: {{ .Values.mysql.auth.database | quote }}

@@ -1,0 +1,20 @@
+teamName: NoodleHead
+teamAwsId: "549291472022"
+
+qrcode:
+  replicaCount: 30
+  image:
+    repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/qrcode
+    tag: manual
+  service:
+    type: LoadBalancer
+    port: 80
+    targetPort: 8080
+
+auth:
+  replicaCount: 3
+  image:
+    repository: public.ecr.aws/cc619/cmucc-teamproject-auth-rest
+    tag: arm64
+  service:
+    port: 9000

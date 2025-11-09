@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twitter
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: twitter
+spec:
+  replicas: 7
+  selector:
+    matchLabels:
+      app: twitter
+  template:
+    metadata:
+      labels:
+        app: twitter
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: app
+                operator: In
+                values:
+                - twitter
+            topologyKey: kubernetes.io/hostname
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
+              - key: node-role.kubernetes.io/master
+                operator: DoesNotExist
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - mysql
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: twitter
+        image: "{{ .Values.twitter.image.repository }}:{{ .Values.twitter.image.tag }}"
+        imagePullPolicy: {{ .Values.twitter.image.pullPolicy }}
+        ports:
+        - containerPort: 8080
+        env:
+        - name: TEAM_NAME
+          value: "{{ .Values.teamName }}"
+        - name: TEAM_ACCOUNT_ID
+          value: "{{ .Values.teamAwsId }}"
+        - name: MYSQL_HOST
+          value: "mysql-service"
+        - name: MYSQL_PORT
+          value: "3306"
+        - name: MYSQL_NAME
+          value: "twitter"
+        - name: MYSQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: username
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: password
+        resources:
+          {{- toYaml .Values.twitter.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /twitter/health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /twitter/health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5

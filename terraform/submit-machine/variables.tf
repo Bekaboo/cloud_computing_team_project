@@ -21,5 +21,14 @@ variable "project_tag" {
 # Note: it is NOT the path of the pem file
 # you can find it in https://console.aws.amazon.com/ec2/v2/home?region=us-east-1#KeyPairs:sort=keyName
 variable "key_name" {
+  default = "noodlehead-phase1"
 }
 
+# Submission credentials
+variable "submission_username" {
+  sensitive = true
+}
+
+variable "submission_password" {
+  sensitive = true
+}

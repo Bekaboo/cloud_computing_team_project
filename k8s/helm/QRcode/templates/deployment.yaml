@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qrcode
+  namespace: qrcode
+  labels:
+    app: qrcode
+    project: twitter-phase-1
+    team: NoodleHead
+spec:
+  replicas: {{ .Values.qrcode.replicaCount }}
+  selector:
+    matchLabels:
+      app: qrcode
+  template:
+    metadata:
+      labels:
+        app: qrcode
+        project: twitter-phase-1
+    spec:
+      containers:
+      - name: qrcode
+        image: "{{ .Values.qrcode.image.repository }}:{{ .Values.qrcode.image.tag }}"
+        ports:
+        - containerPort: 8080
+        env:
+        - name: TEAM_NAME
+          value: "{{ .Values.teamName }}"
+        - name: TEAM_ACCOUNT_ID
+          value: "{{ .Values.teamAwsId }}"
+        - name: AUTH_SERVICE_URL
+          value: "http://auth-service:9000" 
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "500m"
+          limits:
+            memory: "512Mi"
+            cpu: "1000m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: qrcode
+spec:
+  replicas: {{ .Values.auth.replicaCount }}
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+    spec:
+      containers:
+      - name: auth
+        image: "{{ .Values.auth.image.repository }}:{{ .Values.auth.image.tag }}"
+        ports:
+        - containerPort: 9000
