@@ -1,4 +1,4 @@
-snapshot_id = "snap-0ade56f823ac5a05b"
+snapshot_id = "snap-08022eb096fa3e8fa"
 volume_size = 20
 
 worker_nodes = {
