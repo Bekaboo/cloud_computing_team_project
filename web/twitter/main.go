@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/twitter/twitter"
 	"github.com/valyala/fasthttp"
@@ -41,26 +40,17 @@ func HandleTwitterRequest(ctx *fasthttp.RequestCtx) {
 		return
 	}
 
-	// Get all users that have interactions with the query user
-	connectedUserIDs, err := twitter.GetConnectedUserIDs(params.UserID)
+	// Fetch all contact tweets for the user
+	allContacts, err := twitter.GetAllContactsForUser(params.UserID)
 	if err != nil {
 		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
 		ctx.WriteString("Database error")
 		return
 	}
 
-	// If no connected users found, return empty results
-	if len(connectedUserIDs) == 0 {
-		respondWithResults(ctx, []twitter.UserResult{})
-		return
-	}
-
-	// Fetch all contact tweets between the query user and connected users
-	// We fetch "both" types here to have all contacts for grouping by user
-	allContacts, err := twitter.GetContactTweetsForUsers(params.UserID, connectedUserIDs, "both")
-	if err != nil {
-		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
-		ctx.WriteString("Database error")
+	// If no contacts found, return invalid
+	if len(allContacts) == 0 {
+		respondInvalid(ctx)
 		return
 	}
 
@@ -77,7 +67,7 @@ func HandleTwitterRequest(ctx *fasthttp.RequestCtx) {
 		}
 	}
 
-	// Group all contacts by the other user involved in each contact
+	// Group all contacts by the other user
 	contactsByUser := make(map[string][]twitter.ContactTweet)
 	for i := range allContacts {
 		contact := &allContacts[i]
@@ -92,51 +82,15 @@ func HandleTwitterRequest(ctx *fasthttp.RequestCtx) {
 		contactsByUser[otherUser] = append(contactsByUser[otherUser], *contact)
 	}
 
+	// Get latest contact tweet for each user
 	latestContactByUser := GetLatestContactTweetByUser(typeFilteredContacts, params.UserID, params.Type)
 
-	interactionScores, err := twitter.GetInteractionScores(params.UserID, connectedUserIDs)
-	if err != nil {
-		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
-		ctx.WriteString("Database error")
-		return
-	}
+	// Calculate interaction scores from contacts
+	interactionScores := twitter.CalculateInteractionScores(allContacts, params.UserID)
 
-	// Parallel fetch user info and hashtags
-	var allUserInfo map[string]twitter.UserInfo
-	var allUserHashtags map[string]map[string]int
-	var userInfoErr, hashtagsErr error
-	var wg sync.WaitGroup
-
-	wg.Add(2)
-
-	// Fetch user info in parallel
-	go func() {
-		defer wg.Done()
-		allUserInfo, userInfoErr = twitter.GetUserInfo(connectedUserIDs)
-	}()
-
-	// Fetch hashtags in parallel
-	go func() {
-		defer wg.Done()
-		allUserIDs := make([]string, 0, len(connectedUserIDs)+1)
-		allUserIDs = append(allUserIDs, params.UserID)
-		allUserIDs = append(allUserIDs, connectedUserIDs...)
-		allUserHashtags, hashtagsErr = twitter.GetUserHashtags(allUserIDs)
-	}()
-
-	wg.Wait()
-
-	if userInfoErr != nil {
-		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
-		ctx.WriteString("Database error")
-		return
-	}
-
-	if hashtagsErr != nil {
-		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
-		ctx.WriteString("Database error")
-		return
-	}
+	// Extract user info and hashtags from contacts
+	userInfo := twitter.ExtractUserInfo(allContacts)
+	userHashtags := twitter.ExtractUserHashtags(allContacts)
 
 	// Calculate scores for each connected user and build results
 	var results []twitter.UserResult
@@ -147,7 +101,7 @@ func HandleTwitterRequest(ctx *fasthttp.RequestCtx) {
 		interactionScore := interactionScores[otherUser]
 
 		// Calculate hashtag similarity score
-		hashtagScore := twitter.CalculateHashtagScore(params.UserID, otherUser, allUserHashtags)
+		hashtagScore := twitter.CalculateHashtagScore(params.UserID, otherUser, userHashtags)
 
 		// Calculate keywords score based on phrase and hashtag matches
 		keywordsScore := twitter.CalculateKeywordsScore(userContacts, params.Phrase, params.Hashtag, params.Type)
@@ -165,12 +119,12 @@ func HandleTwitterRequest(ctx *fasthttp.RequestCtx) {
 			continue
 		}
 
-		// Get user info from the pre-fetched map
+		// Get user info
 		screenName := ""
 		description := ""
-		if userInfo, exists := allUserInfo[otherUser]; exists {
-			screenName = userInfo.ScreenName
-			description = userInfo.Description
+		if info, exists := userInfo[otherUser]; exists {
+			screenName = info.ScreenName
+			description = info.Description
 		}
 
 		// Add this user to the results
@@ -342,11 +296,6 @@ func main() {
 		log.Fatalf("Failed to initialize database: %v", err)
 	}
 	defer twitter.CloseDatabase()
-
-	// Preheat cache from JSON files
-	if err := twitter.PreheatHighInteractionUsersCache("web/twitter/user_info.json", "web/twitter/user_hashtags.json"); err != nil {
-		log.Fatalf("Failed to preheat cache: %v", err)
-	}
 
 	fmt.Printf("twitter service started on port %d\n", *port)
 	log.Fatal(fasthttp.ListenAndServe(fmt.Sprintf(":%d", *port), requestHandler))
