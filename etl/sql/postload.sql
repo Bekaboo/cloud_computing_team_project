@@ -1,3 +1,5 @@
+USE twitter;
+
 -- Add Primary Keys
 ALTER TABLE contacts_from ADD PRIMARY KEY (from_user, tweet_id);
 ALTER TABLE contacts_to ADD PRIMARY KEY (to_user, tweet_id);
