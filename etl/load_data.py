@@ -22,7 +22,6 @@ DB_CONFIG = {
 # Data paths
 DATA_DIR = "./full-output"
 CONTACTS_DIR = "contacts"
-INTERACTION_SCORES_DIR = "interaction_scores"
 USER_HASHTAGS_DIR = "user_hashtags"
 USER_INFO_DIR = "user_info"
 
@@ -32,6 +31,8 @@ BATCH_SIZE = 10000  # Insert batch size
 class MySQLDataLoader:
     def __init__(self):
         self.connection = None
+        self.user_info_dict = {}  # {user_id: (screen_name, description)}
+        self.user_hashtags_dict = {}  # {user_id: hashtags}
 
     def connect(self):
         self.connection = pymysql.connect(**DB_CONFIG)
@@ -74,8 +75,59 @@ class MySQLDataLoader:
         finally:
             cursor.close()
 
+    def load_user_info_to_memory(self):
+        """Load user info into memory dictionary"""
+        logger.info(f"Loading user info from {DATA_DIR}/{USER_INFO_DIR}")
+        parquet_files = self._get_parquet_files(f"{DATA_DIR}/{USER_INFO_DIR}")
+        logger.info(f"Found {len(parquet_files)} parquet file(s)")
+
+        total_rows = 0
+        for file_idx, parquet_path in enumerate(parquet_files, 1):
+            logger.info(
+                f"Processing file {file_idx}/{len(parquet_files)}: {Path(parquet_path).name}"
+            )
+
+            parquet_file = pq.ParquetFile(parquet_path)
+
+            for batch in parquet_file.iter_batches(batch_size=50000):
+                df = batch.to_pandas()
+
+                for _, row in df.iterrows():
+                    user_id = str(row["user_id"])
+                    screen_name = str(row.get("screen_name", ""))
+                    description = str(row.get("description", ""))
+                    self.user_info_dict[user_id] = (screen_name, description)
+                    total_rows += 1
+
+        logger.info(f"Loaded {total_rows:,} user info records into memory")
+
+    def load_user_hashtags_to_memory(self):
+        """Load user hashtags into memory dictionary"""
+        logger.info(f"Loading user hashtags from {DATA_DIR}/{USER_HASHTAGS_DIR}")
+        parquet_files = self._get_parquet_files(f"{DATA_DIR}/{USER_HASHTAGS_DIR}")
+        logger.info(f"Found {len(parquet_files)} parquet file(s)")
+
+        total_rows = 0
+        for file_idx, parquet_path in enumerate(parquet_files, 1):
+            logger.info(
+                f"Processing file {file_idx}/{len(parquet_files)}: {Path(parquet_path).name}"
+            )
+
+            parquet_file = pq.ParquetFile(parquet_path)
+
+            for batch in parquet_file.iter_batches(batch_size=50000):
+                df = batch.to_pandas()
+
+                for _, row in df.iterrows():
+                    user_id = str(row["user_id"])
+                    hashtags = str(row.get("hashtags", ""))
+                    self.user_hashtags_dict[user_id] = hashtags
+                    total_rows += 1
+
+        logger.info(f"Loaded {total_rows:,} user hashtag records into memory")
+
     def load_contacts(self):
-        """Load contacts from parquet files"""
+        """Load contacts from parquet files and insert into both contacts_from and contacts_to"""
         logger.info(f"Loading contacts from {DATA_DIR}/{CONTACTS_DIR}")
         parquet_files = self._get_parquet_files(f"{DATA_DIR}/{CONTACTS_DIR}")
         logger.info(f"Found {len(parquet_files)} parquet file(s)")
@@ -87,9 +139,13 @@ class MySQLDataLoader:
             "to_user",
             "tweet_text",
             "tweet_timestamp",
-            "screen_name",
-            "description",
-            "hashtags",
+            "tweet_hashtags",
+            "from_user_screen_name",
+            "from_user_description",
+            "from_user_hashtags",
+            "to_user_screen_name",
+            "to_user_description",
+            "to_user_hashtags",
             "contact_type",
         ]
 
@@ -100,7 +156,8 @@ class MySQLDataLoader:
 
             parquet_file = pq.ParquetFile(parquet_path)
             file_rows = 0
-            batch_data = []
+            batch_data_from = []
+            batch_data_to = []
 
             for batch in parquet_file.iter_batches(batch_size=50000):
                 df = batch.to_pandas()
@@ -112,165 +169,59 @@ class MySQLDataLoader:
 
                 # Prepare data rows
                 for _, row in df.iterrows():
+                    from_user = str(row["from_user"])
+                    to_user = str(row["to_user"])
+
+                    # Get from_user info
+                    from_info = self.user_info_dict.get(from_user, ("", ""))
+                    from_user_screen_name = from_info[0]
+                    from_user_description = from_info[1]
+                    from_user_hashtags = self.user_hashtags_dict.get(from_user, "")
+
+                    # Get to_user info
+                    to_info = self.user_info_dict.get(to_user, ("", ""))
+                    to_user_screen_name = to_info[0]
+                    to_user_description = to_info[1]
+                    to_user_hashtags = self.user_hashtags_dict.get(to_user, "")
+
+                    # Create data row (same for both tables)
                     data_row = (
                         str(row["tweet_id"]),
-                        str(row["from_user"]),
-                        str(row["to_user"]),
-                        str(row["text"])[:65535],
+                        from_user,
+                        to_user,
+                        str(row["text"]),
                         int(row["tweet_timestamp"]),
-                        str(row.get("screen_name", ""))[:255],
-                        str(row.get("description", ""))[:65535],
-                        str(row.get("hashtags", ""))[:65535],
+                        str(row.get("hashtags", "")),
+                        from_user_screen_name,
+                        from_user_description,
+                        from_user_hashtags,
+                        to_user_screen_name,
+                        to_user_description,
+                        to_user_hashtags,
                         str(row["contact_type"]),
                     )
-                    batch_data.append(data_row)
+
+                    batch_data_from.append(data_row)
+                    batch_data_to.append(data_row)
 
                     # Insert when batch is full
-                    if len(batch_data) >= BATCH_SIZE:
-                        self._batch_insert("contacts", columns, batch_data)
-                        file_rows += len(batch_data)
-                        batch_data = []
+                    if len(batch_data_from) >= BATCH_SIZE:
+                        self._batch_insert("contacts_from", columns, batch_data_from)
+                        self._batch_insert("contacts_to", columns, batch_data_to)
+                        file_rows += len(batch_data_from)
+                        batch_data_from = []
+                        batch_data_to = []
 
             # Insert remaining data
-            if batch_data:
-                self._batch_insert("contacts", columns, batch_data)
-                file_rows += len(batch_data)
+            if batch_data_from:
+                self._batch_insert("contacts_from", columns, batch_data_from)
+                self._batch_insert("contacts_to", columns, batch_data_to)
+                file_rows += len(batch_data_from)
 
             total_rows += file_rows
             logger.info(f"  Loaded {file_rows:,} rows from file {file_idx}")
 
-        logger.info(f"Loaded {total_rows:,} contacts total")
-
-    def load_interaction_scores(self):
-        """Load interaction scores from parquet files"""
-        logger.info(
-            f"Loading interaction scores from {DATA_DIR}/{INTERACTION_SCORES_DIR}"
-        )
-        parquet_files = self._get_parquet_files(f"{DATA_DIR}/{INTERACTION_SCORES_DIR}")
-        logger.info(f"Found {len(parquet_files)} parquet file(s)")
-
-        total_rows = 0
-        columns = ["from_user", "to_user", "reply_count", "retweet_count"]
-
-        for file_idx, parquet_path in enumerate(parquet_files, 1):
-            logger.info(
-                f"Processing file {file_idx}/{len(parquet_files)}: {Path(parquet_path).name}"
-            )
-
-            parquet_file = pq.ParquetFile(parquet_path)
-            file_rows = 0
-            batch_data = []
-
-            for batch in parquet_file.iter_batches(batch_size=50000):
-                df = batch.to_pandas()
-
-                for _, row in df.iterrows():
-                    data_row = (
-                        str(row["from_user"]),
-                        str(row["to_user"]),
-                        int(row["reply_count"]),
-                        int(row["retweet_count"]),
-                    )
-                    batch_data.append(data_row)
-
-                    if len(batch_data) >= BATCH_SIZE:
-                        self._batch_insert("interaction_scores", columns, batch_data)
-                        file_rows += len(batch_data)
-                        batch_data = []
-
-            if batch_data:
-                self._batch_insert("interaction_scores", columns, batch_data)
-                file_rows += len(batch_data)
-
-            total_rows += file_rows
-            logger.info(f"  Loaded {file_rows:,} rows from file {file_idx}")
-
-        logger.info(f"Loaded {total_rows:,} interaction scores total")
-
-    def load_user_hashtags(self):
-        """Load user hashtags from parquet files"""
-        logger.info(f"Loading user hashtags from {DATA_DIR}/{USER_HASHTAGS_DIR}")
-        parquet_files = self._get_parquet_files(f"{DATA_DIR}/{USER_HASHTAGS_DIR}")
-        logger.info(f"Found {len(parquet_files)} parquet file(s)")
-
-        total_rows = 0
-        columns = ["user_id", "hashtags"]
-
-        for file_idx, parquet_path in enumerate(parquet_files, 1):
-            logger.info(
-                f"Processing file {file_idx}/{len(parquet_files)}: {Path(parquet_path).name}"
-            )
-
-            parquet_file = pq.ParquetFile(parquet_path)
-            file_rows = 0
-            batch_data = []
-
-            for batch in parquet_file.iter_batches(batch_size=50000):
-                df = batch.to_pandas()
-
-                for _, row in df.iterrows():
-                    data_row = (
-                        str(row["user_id"]),
-                        str(row.get("hashtags", ""))[:65535],
-                    )
-                    batch_data.append(data_row)
-
-                    if len(batch_data) >= BATCH_SIZE:
-                        self._batch_insert("user_hashtags", columns, batch_data)
-                        file_rows += len(batch_data)
-                        batch_data = []
-
-            if batch_data:
-                self._batch_insert("user_hashtags", columns, batch_data)
-                file_rows += len(batch_data)
-
-            total_rows += file_rows
-            logger.info(f"  Loaded {file_rows:,} rows from file {file_idx}")
-
-        logger.info(f"Loaded {total_rows:,} user hashtag records total")
-
-    def load_user_info(self):
-        """Load user info from parquet files"""
-        logger.info(f"Loading user info from {DATA_DIR}/{USER_INFO_DIR}")
-        parquet_files = self._get_parquet_files(f"{DATA_DIR}/{USER_INFO_DIR}")
-        logger.info(f"Found {len(parquet_files)} parquet file(s)")
-
-        total_rows = 0
-        columns = ["user_id", "screen_name", "description"]
-
-        for file_idx, parquet_path in enumerate(parquet_files, 1):
-            logger.info(
-                f"Processing file {file_idx}/{len(parquet_files)}: {Path(parquet_path).name}"
-            )
-
-            parquet_file = pq.ParquetFile(parquet_path)
-            file_rows = 0
-            batch_data = []
-
-            for batch in parquet_file.iter_batches(batch_size=50000):
-                df = batch.to_pandas()
-
-                for _, row in df.iterrows():
-                    data_row = (
-                        str(row["user_id"]),
-                        str(row.get("screen_name", ""))[:255],
-                        str(row.get("description", ""))[:65535],
-                    )
-                    batch_data.append(data_row)
-
-                    if len(batch_data) >= BATCH_SIZE:
-                        self._batch_insert("user_info", columns, batch_data)
-                        file_rows += len(batch_data)
-                        batch_data = []
-
-            if batch_data:
-                self._batch_insert("user_info", columns, batch_data)
-                file_rows += len(batch_data)
-
-            total_rows += file_rows
-            logger.info(f"  Loaded {file_rows:,} rows from file {file_idx}")
-
-        logger.info(f"Loaded {total_rows:,} users total")
+        logger.info(f"Loaded {total_rows:,} contacts total into both tables")
 
 
 def main():
@@ -279,11 +230,12 @@ def main():
         loader.connect()
         logger.info("Starting data load")
 
-        # Load all data from ETL outputs
+        # First load user info and hashtags into memory
+        loader.load_user_info_to_memory()
+        loader.load_user_hashtags_to_memory()
+
+        # Then load contacts with denormalized data
         loader.load_contacts()
-        loader.load_interaction_scores()
-        loader.load_user_hashtags()
-        loader.load_user_info()
 
         logger.info("Data load completed successfully")
     finally:
