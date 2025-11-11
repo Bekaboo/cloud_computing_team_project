@@ -30,7 +30,7 @@ permissions:
 jobs:
   build-and-test:
     name: Build and Test
-    runs-on: ubuntu-latest  # Changed from ubuntu-24.04-arm to ubuntu-latest for compatibility
+    runs-on: ubuntu-latest # Changed from ubuntu-24.04-arm to ubuntu-latest for compatibility
     timeout-minutes: 3
 
     steps:
@@ -83,14 +83,14 @@ jobs:
 
       - name: Run integration tests
         run: |
-          go run web/blockchain/tools/blockchain_tester.go \
+          go run tools/blockchainE2E/test.go \
               -server http://localhost:8080 \
-              -testdir web/blockchain/testdata/cases \
+              -testdir tools/blockchainE2E/cases \
               -v
 
   push-to-ecr:
     name: Push to ECR
-    runs-on: ubuntu-latest  # Changed from ubuntu-24.04-arm to ubuntu-latest
+    runs-on: ubuntu-latest # Changed from ubuntu-24.04-arm to ubuntu-latest
     timeout-minutes: 12
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
