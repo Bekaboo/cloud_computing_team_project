@@ -19,13 +19,13 @@ variable "root_volume_size" {
 variable "ebs_volume_size" {
   description = "EBS volume size in GB"
   type        = number
-  default     = 20
+  default     = 30
 }
 
 variable "snapshot_id" {
   description = "EBS snapshot ID to restore from"
   type        = string
-  default     = "snap-0ade56f823ac5a05b"
+  default     = "snap-0728d73b60b4b0f0f"
 }
 
 variable "project_tag" {

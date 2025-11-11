@@ -60,7 +60,7 @@ func CalculateKeywordsScore(contacts []ContactTweet, phrase, hashtag, contactTyp
 		// Count overlapping phrase matches in tweet text
 		phraseMatches := countOverlappingMatches(contact.TweetText, phrase)
 		// Count hashtag matches
-		hashtagMatches := countHashtagMatches(contact.Hashtags, hashtag)
+		hashtagMatches := countHashtagMatches(contact.TweetHashtags, hashtag)
 		totalMatches += phraseMatches + hashtagMatches
 	}
 
@@ -85,6 +85,48 @@ func countOverlappingMatches(text, pattern string) int {
 	}
 
 	return count
+}
+
+// CalculateInteractionScores calculates interaction scores
+func CalculateInteractionScores(contacts []ContactTweet, queryUser string) map[string]float64 {
+	type InteractionCounts struct {
+		ReplyCount   int
+		RetweetCount int
+	}
+
+	interactions := make(map[string]*InteractionCounts)
+
+	// Count interactions for each user pair
+	for _, contact := range contacts {
+		var otherUser string
+		if contact.FromUser == queryUser {
+			otherUser = contact.ToUser
+		} else if contact.ToUser == queryUser {
+			otherUser = contact.FromUser
+		} else {
+			continue
+		}
+
+		if _, exists := interactions[otherUser]; !exists {
+			interactions[otherUser] = &InteractionCounts{}
+		}
+
+		if contact.ContactType == "reply" {
+			interactions[otherUser].ReplyCount++
+		} else if contact.ContactType == "retweet" {
+			interactions[otherUser].RetweetCount++
+		}
+	}
+
+	// Calculate scores: log(1 + 2 * reply_count + retweet_count)
+	scores := make(map[string]float64, len(interactions))
+	for otherUser, counts := range interactions {
+		weightedCount := 2*counts.ReplyCount + counts.RetweetCount
+		score := math.Log(1.0 + float64(weightedCount))
+		scores[otherUser] = score
+	}
+
+	return scores
 }
 
 // countHashtagMatches counts exact hashtag matches in the hashtags field from contacts table.

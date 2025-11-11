@@ -14,5 +14,5 @@ output "instance_address" {
 }
 
 output "ssh_command" {
-  value = "ssh -i ${var.key_name}.pem ubuntu@${aws_instance.student_on_demand_instance.public_ip}"
+  value = "ssh -i ~/.ssh/${var.key_name}.pem ubuntu@${aws_instance.student_on_demand_instance.public_ip}"
 }
