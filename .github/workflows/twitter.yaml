@@ -1,0 +1,184 @@
+# Requires Secrets:
+#   AWS_ROLE_NAME - IAM Role name to assume for pushing to ECR
+
+name: Twitter Service Build, Test & Push to ECR
+
+on:
+  push:
+    branches:
+      - master
+      - feat/twitter-server
+    paths:
+      - "web/twitter/**"
+      - "go.mod"
+      - ".github/workflows/twitter.yaml"
+      - "tools/twitterE2E/**"
+  pull_request:
+    branches:
+      - master
+      - feat/twitter-server
+    paths:
+      - "web/twitter/**"
+      - "go.mod"
+      - ".github/workflows/twitter.yaml"
+      - "tools/twitterE2E/**"
+
+env:
+  AWS_REGION: us-east-1
+  ROLE_TO_ASSUME: "arn:aws:iam::549291472022:role/${{ secrets.AWS_ROLE_NAME }}"
+  MYSQL_DATA_URL: "https://github.com/CloudComputingTeamProject/NoodleHead-F25/releases/download/twitter-mysql-mini-denormalized/mnt-data-backup.tar.gz"
+
+permissions:
+  id-token: write # Need ID token write permission to use AWS OIDC
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache MySQL test data
+        id: cache-mysql-data
+        uses: actions/cache@v4
+        with:
+          path: mysql-data
+          key: mysql-data-${{ env.MYSQL_DATA_URL }}
+
+      - name: Download and extract MySQL test data
+        if: steps.cache-mysql-data.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p mysql-data
+          echo "Downloading MySQL test data..."
+          gh release download twitter-mysql-mini-denormalized \
+            --pattern "mnt-data-backup.tar.gz" \
+            --repo ${{ github.repository }}
+          echo "Extracting..."
+          tar -xzf mnt-data-backup.tar.gz -C mysql-data
+          chmod -R 755 mysql-data
+          ls -la mysql-data
+          rm mnt-data-backup.tar.gz
+
+      - name: Create Docker network
+        run: |
+          docker network create twitter-test-network
+
+      - name: Start MySQL container
+        run: |
+          docker run -d \
+            --name mysql-test \
+            --network twitter-test-network \
+            -e MYSQL_ROOT_PASSWORD=dbroot \
+            -e MYSQL_DATABASE=twitter \
+            -e MYSQL_USER=william18652 \
+            -e MYSQL_PASSWORD=dbroot \
+            -p 3306:3306 \
+            -v "$(pwd)/mysql-data/data/mysql:/var/lib/mysql" \
+            mysql:8.0 \
+            --lower-case-table-names=2 \
+            --innodb-redo-log-capacity=1G \
+            --skip-log-bin
+
+          echo "Waiting for MySQL to be ready..."
+          sleep 10
+
+      - name: Build Twitter Docker image
+        run: |
+          docker build \
+            -f web/twitter/Dockerfile \
+            -t twitter:test \
+            .
+
+      - name: Start Twitter service container
+        run: |
+          docker run -d \
+            --name twitter-test \
+            --network twitter-test-network \
+            -p 8080:8080 \
+            -e MYSQL_HOST=mysql-test \
+            -e MYSQL_PORT=3306 \
+            -e MYSQL_USER=william18652 \
+            -e MYSQL_PASSWORD=dbroot \
+            -e MYSQL_NAME=twitter \
+            -e TEAM_NAME=NoodleHead \
+            -e TEAM_ACCOUNT_ID=549291472022 \
+            twitter:test
+
+          echo "Waiting for Twitter service to be ready..."
+          sleep 10
+
+      - name: Install Python dependencies
+        run: |
+          pip install -r tools/twitterE2E/requirements.txt
+
+      - name: Run E2E tests
+        run: |
+          python tools/twitterE2E/autograder.py \
+            --reference https://reference.sailplatform.org/mini/twitter \
+            --test http://localhost:8080/twitter \
+            --cases tools/twitterE2E/cases.txt \
+            -v
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker logs mysql-test
+          docker logs twitter-test
+
+  push-to-ecr:
+    name: Push to ECR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      # Set up QEMU for cross-platform builds (ARM64 on x86)
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      # Set up Docker Buildx for multi-arch builds
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # https://github.com/aws-actions/configure-aws-credentials
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.ROLE_TO_ASSUME }}
+          role-session-name: github-actions-twitter-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # https://github.com/aws-actions/amazon-ecr-login?tab=readme-ov-file#login-to-amazon-ecr-private-then-build-and-push-a-docker-image
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push multi-arch images
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REPOSITORY: twitter
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          # Build and push multi-architecture image (AMD64 and ARM64)
+          # This creates a manifest that supports both architectures
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            -f web/twitter/Dockerfile \
+            -t $REGISTRY/$REPOSITORY:$IMAGE_TAG \
+            -t $REGISTRY/$REPOSITORY:latest \
+            --push \
+            .
