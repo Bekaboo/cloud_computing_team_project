@@ -1082,7 +1082,7 @@ Note: Don’t forget to put your code for ETL testing under the **ETL** folder i
 > 
 > **Expected result**: Only tweet with `id=1` passes through
 > 
-> ![image.png](F25%20Phase%202%20Report/image.png)
+> ![image.png](img/phase2/image.png)
 > 
 
 ## **Question 4: Optimizations and Tweaks**
