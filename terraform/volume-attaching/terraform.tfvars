@@ -1,5 +1,5 @@
-snapshot_id = "snap-08022eb096fa3e8fa"
-volume_size = 20
+snapshot_id = "snap-0728d73b60b4b0f0f"
+volume_size = 30
 
 worker_nodes = {
   "worker-1" = {
