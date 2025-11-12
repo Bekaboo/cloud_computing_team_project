@@ -30,12 +30,12 @@ Live test submission details:
 
 |  | Blockchain | QR Code | Twitter | Mixed Test (Blockchain) | Mixed Test (QR Code) | Mixed Test (Twitter) |
 | --- | --- | --- | --- | --- | --- | --- |
-| score |  |  |  |  |  |  |
-| submission id |  |  |  |  |  |  |
-| throughput |  |  |  |  |  |  |
-| latency |  |  |  |  |  |  |
-| correctness |  |  |  |  |  |  |
-| error |  |  |  |  |  |  |
+| score | 0.8 | 0.3 | 0.5 | 0 | 0 | 0.9 |
+| submission id | 2993128 | 2993133 | 2993138 | 2993143 | 2993143 | 2993143 |
+| throughput | 1548 | 1561 | 403 | 0 | 0 | 236 |
+| latency | 335.7 | 352.2 | 611.4 | 0 | 0 | 159.4 |
+| correctness | 96.9 | 99.8 | 73.0 | 0 | 0 | 98.4 |
+| error | 0.0 | 0.0 | 28.1 | 0 | 0 | 0.0 |
 
 ## **Rubric**
 
@@ -58,7 +58,7 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 
 - List at least two reasonable varieties of cluster architectures. (e.g., draw schematics to show which pieces are involved in serving a request).
 
-> **Architecture Variety 1: Centralized Database Architecture (1+N)**
+> Architecture Variety 1: Centralized Database Architecture (1+N)
 > 
 > 
 > **Characteristics:**
@@ -72,34 +72,34 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 >     subgraph "Load Balancer"
 >         NLB[Network Load Balancer]
 >     end
->     
+> 
 >     subgraph "Application Layer - N Worker Nodes"
 >         App1[Worker Node 1<br/>m6g.large<br/>App Server]
 >         App2[Worker Node 2<br/>m6g.large<br/>App Server]
 >         App3[Worker Node 3<br/>m6g.large<br/>App Server]
 >         AppN[Worker Node N<br/>m6g.large<br/>App Server]
 >     end
->     
+> 
 >     subgraph "Database Layer - Single Node"
 >         MySQL[(MySQL Master<br/>m6g.large<br/>EBS Volume)]
 >     end
->     
+> 
 >     NLB --> App1
 >     NLB --> App2
 >     NLB --> App3
 >     NLB --> AppN
->     
+> 
 >     App1 --> MySQL
 >     App2 --> MySQL
 >     App3 --> MySQL
 >     AppN --> MySQL
->     
+> 
 >     style MySQL fill:#ff9999
 >     style NLB fill:#99ccff
 > ```
 > 
 
-> **Architecture Variety 2: Distributed High-Availability Architecture (M+N)**
+> Architecture Variety 2: Distributed High-Availability Architecture (M+N)
 > 
 > 
 > **Characteristics:**
@@ -114,46 +114,45 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 >     subgraph "Load Balancer"
 >         NLB[Network Load Balancer]
 >     end
->     
+> 
 >     subgraph "Application + Database Co-location - M Nodes"
 >         Node1[Worker Node 1<br/>m6g.large<br/>App + MySQL Pod<br/>EBS Volume]
 >         Node2[Worker Node 2<br/>m6g.large<br/>App + MySQL Pod<br/>EBS Volume]
 >         Node3[Worker Node 3<br/>m6g.large<br/>App + MySQL Pod<br/>EBS Volume]
 >         NodeM[Worker Node M<br/>m6g.large<br/>App + MySQL Pod<br/>EBS Volume]
 >     end
->     
+> 
 >     subgraph "Application Only - N Nodes"
 >         AppN1[Worker Node M+1<br/>m6g.large<br/>App Server Only]
 >         AppN2[Worker Node M+2<br/>m6g.large<br/>App Server Only]
 >     end
->     
+> 
 >     NLB --> Node1
 >     NLB --> Node2
 >     NLB --> Node3
 >     NLB --> NodeM
 >     NLB --> AppN1
 >     NLB --> AppN2
->     
+> 
 >     Node1 -.Query Local MySQL.-> Node1
 >     Node2 -.Query Local MySQL.-> Node2
 >     Node3 -.Query Local MySQL.-> Node3
 >     NodeM -.Query Local MySQL.-> NodeM
->     
+> 
 >     AppN1 -.Query Remote MySQL.-> Node1
 >     AppN1 -.Query Remote MySQL.-> Node2
 >     AppN2 -.Query Remote MySQL.-> Node3
 >     AppN2 -.Query Remote MySQL.-> NodeM
->     
+> 
 >     style Node1 fill:#99ff99
 >     style Node2 fill:#99ff99
 >     style Node3 fill:#99ff99
 >     style NodeM fill:#99ff99
 > ```
 > 
-
 - Discuss how your design choices mentioned above affect performance, and why.
 
-> **Architecture 1 (1+N) - Centralized Database**
+> Architecture 1 (1+N) - Centralized Database
 > 
 > 
 > **Advantages:**
@@ -168,7 +167,7 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 > - **Network latency**: Every query crosses network boundary
 > - **Limited IOPS**: Single EBS volume limits disk throughput
 > - **CPU contention**: Single node CPU handles all DB operations
-> - **Memory constraints**: Limited to one node's RAM for buffer pool
+> - **Memory constraints**: Limited to one node’s RAM for buffer pool
 > - **Connection pool exhaustion**: Limited connection capacity
 > 
 > ---
@@ -194,7 +193,7 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 > - Data partitioning strategy needed (sharding or replication)
 > - More complex deployment and management
 > - Potential for uneven load distribution
-- Describe your final choice of instances and architecture for your microservices. If it is different from what you had in Phase 1, describe whether the performance improved and why.
+> - Describe your final choice of instances and architecture for your microservices. If it is different from what you had in Phase 1, describe whether the performance improved and why.
 
 > My Final Architecture Choice - 7 MySQL + 7 Twitter Pods
 > 
@@ -236,7 +235,7 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 >         Client[Load Generator]
 >         NLB[Network Load Balancer<br/>Port 80]
 >     end
->     
+> 
 >     subgraph "Kubernetes Cluster"
 >         subgraph "Twitter Application Layer - 7 Pods"
 >             T1[Twitter Pod 1]
@@ -247,7 +246,7 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 >             T6[Twitter Pod 6]
 >             T7[Twitter Pod 7]
 >         end
->         
+> 
 >         subgraph "MySQL Database Layer - 7 Pods"
 >             M1[(MySQL Pod 1<br/>EBS Volume 1)]
 >             M2[(MySQL Pod 2<br/>EBS Volume 2)]
@@ -257,13 +256,12 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 >             M6[(MySQL Pod 6<br/>EBS Volume 6)]
 >             M7[(MySQL Pod 7<br/>EBS Volume 7)]
 >         end
->         
+> 
 >     end
->     
+> 
 >     Client -->|HTTP Requests| NLB
 >     NLB --> T1 & T2 & T3 & T4 & T5 & T6 & T7
->  
->     
+> 
 >     T1 --> M1 & M2 & M3 & M4 & M5 & M6 & M7
 >     T2 --> M1 & M2 & M3 & M4 & M5 & M6 & M7
 >     T3 --> M1 & M2 & M3 & M4 & M5 & M6 & M7
@@ -271,7 +269,7 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 >     T5 --> M1 & M2 & M3 & M4 & M5 & M6 & M7
 >     T6 --> M1 & M2 & M3 & M4 & M5 & M6 & M7
 >     T7 --> M1 & M2 & M3 & M4 & M5 & M6 & M7
->     
+> 
 >     style T1 fill:#99ccff
 >     style T2 fill:#99ccff
 >     style T3 fill:#99ccff
@@ -286,8 +284,7 @@ You are allowed to use several types of EC2 instances, and you are free to distr
 >     style M5 fill:#99ff99
 >     style M6 fill:#99ff99
 >     style M7 fill:#99ff99
->     style Redis fill:#ffcc99
->  
+> 
 > ```
 > 
 
@@ -297,7 +294,7 @@ If you want to make Twitter Service faster, the first thing to look at is the da
 
 - What schema did you use for Twitter in Phase 1? Did you change it in Phase 2? If so, please discuss how and why you changed it, and how did the new schema affect performance?
 
-> **Phase 1 Schema (Initial Design)**
+> Phase 1 Schema (Initial Design)
 In Phase 1, we used a simpler, more normalized schema:
 > 
 > 
@@ -313,7 +310,6 @@ In Phase 1, we used a simpler, more normalized schema:
 > INDEX idx_from_user (from_user),
 > INDEX idx_to_user (to_user)
 > ) ENGINE=InnoDB;
-> 
 > CREATE TABLE interaction_scores (
 > from_user VARCHAR(32),
 > to_user VARCHAR(32),
@@ -321,7 +317,6 @@ In Phase 1, we used a simpler, more normalized schema:
 > retweet_count INT,
 > PRIMARY KEY (from_user, to_user)
 > ) ENGINE=InnoDB;
-> 
 > CREATE TABLE user_info (
 > user_id VARCHAR(32) PRIMARY KEY,
 > screen_name VARCHAR(255),
@@ -331,7 +326,7 @@ In Phase 1, we used a simpler, more normalized schema:
 > 
 > **Phase 1 Problems:**
 > 
-> - **Single database bottleneck**: 1 MySQL pod couldn't handle 40K+ RPS
+> - **Single database bottleneck**: 1 MySQL pod couldn’t handle 40K+ RPS
 > - **Simple indexes**: Basic single-column indexes caused full table scans for complex queries
 > - **No partitioning**: All data in single tablespace → poor cache locality
 > - **Missing denormalization**: Required JOINs to get user info → extra query overhead
@@ -376,10 +371,9 @@ In Phase 1, we used a simpler, more normalized schema:
 > | **Denormalization** | Normalized | screen_name, description, hashtags in contacts | Eliminated 80% of JOINs |
 > | **Indexes** | Single-column | Composite covering indexes | 10× faster range queries |
 > | **Query Pattern** | Random access | Partition pruning + index scan | 5-10× reduction in I/O |
-
 - Compare any two schemas for Twitter. Try to explain why one schema is more performant than another.
 
-> Let me compare **Normalized vs Denormalized** schemas for the Twitter recommendation query:
+> Let me compare Normalized vs Denormalized schemas for the Twitter recommendation query:
 > 
 > 
 > ### **Query Pattern:**
@@ -392,8 +386,7 @@ In Phase 1, we used a simpler, more normalized schema:
 > WHERE c.to_user = ?
 > AND c.from_user IN (?)
 > AND c.contact_type IN ('reply', 'retweet')
-> ORDER BY c.tweet_timestamp DESC
-> LIMIT 30;
+> ORDER BY c.tweet_timestamp DESCLIMIT 30;
 > ```
 > 
 > **Approach 1: Normalized Schema (Phase 1):**
@@ -404,11 +397,11 @@ In Phase 1, we used a simpler, more normalized schema:
 >         C[contacts table<br/>tweet_id, from_user, to_user<br/>tweet_text, timestamp]
 >         U[user_info table<br/>user_id, screen_name<br/>description]
 >     end
->     
+> 
 >     Q[Query] --> C
 >     C --> U
 >     U --> R[Result]
->     
+> 
 >     style C fill:#ffcccc
 >     style U fill:#ccccff
 > ```
@@ -437,9 +430,9 @@ In Phase 1, we used a simpler, more normalized schema:
 > | **Rows examined** | 105K | 5K | 20× |
 > | **Disk seeks** | High | Low (sequential) | 5× |
 > | **Cache efficiency** | Poor (2 tables) | Good (1 table) | 3× |
-- Explain briefly the theory behind at least 3 performance optimization techniques for databases in general. How are each of these optimizations implemented in your storage tier?
+> - Explain briefly the theory behind at least 3 performance optimization techniques for databases in general. How are each of these optimizations implemented in your storage tier?
 
-> **1. Indexing Strategy - Composite Covering Indexes**
+> 1. Indexing Strategy - Composite Covering Indexes
 > 
 > 
 > **Theory:**
@@ -509,6 +502,7 @@ In Phase 1, we used a simpler, more normalized schema:
 > ```
 > 
 > **How it works:**
+> 
 > ```
 > Hash(from_user) % 16 → Partition ID (0-15)
 > 
@@ -520,15 +514,13 @@ In Phase 1, we used a simpler, more normalized schema:
 > **Query Optimization:**
 > 
 > ```sql
-> - Query with from_user filter
-> SELECT * FROM contacts
+> - Query with from_user filterSELECT * FROM contacts
 > WHERE from_user = '12345' -- MySQL scans ONLY partition 7 (1/16 of data)
 > LIMIT 30;
 > ```
 > 
 > ```sql
-> - Query without partition key
-> SELECT * FROM contacts
+> - Query without partition keySELECT * FROM contacts
 > WHERE to_user = '12345' -- MySQL scans ALL 16 partitions
 > LIMIT 30;
 > ```
@@ -549,8 +541,7 @@ In Phase 1, we used a simpler, more normalized schema:
 > 
 > ```sql
 > SELECT PARTITION_NAME, TABLE_ROWS
-> FROM INFORMATION_SCHEMA.PARTITIONS
-> WHERE TABLE_NAME='contacts';
+> FROM INFORMATION_SCHEMA.PARTITIONSWHERE TABLE_NAME='contacts';
 > -- Each partition: ~6M rows (vs 100M total)
 > ```
 > 
@@ -561,13 +552,13 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 
 - The programming model/framework used for the ETL job and justification
 
-> **Framework**: Apache Spark 3.5 with Scala 2.12 on Google Cloud Dataproc
+> Framework: Apache Spark 3.5 with Scala 2.12 on Google Cloud Dataproc
 > 
 > 
 > **Justification:**
 > 
 > - **Distributed processing**: 1TB+ Twitter dataset requires horizontal scalability
-> - **Fault tolerance**: Spark's lineage tracking enables automatic recovery from node failures
+> - **Fault tolerance**: Spark’s lineage tracking enables automatic recovery from node failures
 > - **Lazy evaluation**: Query optimization through DAG execution plans
 > - **Parquet output**: Columnar format for efficient downstream loading
 > - **GCS integration**: Native support for `gs://` paths via GCS connector
@@ -577,9 +568,9 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > 
 > - **Pandas/Python**: Single-node processing, insufficient for 1TB dataset
 > - **MapReduce**: Too verbose, slower than Spark for iterative operations
-- The number and type of instances used during ETL and justification
+> - The number and type of instances used during ETL and justification
 
-> **Cluster Specification:**
+> Cluster Specification:
 > 
 > 
 > ```bash
@@ -614,10 +605,9 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > 
 > ```
 > 
-
 - The execution time for the ETL process, excluding database load time
 
-> **Measured Time: ~8-10 hours**
+> Measured Time: ~8-10 hours
 > 
 > 
 > **Breakdown by Stage:**
@@ -648,9 +638,9 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > 
 > This prevents re-computing deduplication on failures.
 > 
-- The time spent loading your data into the database
+> - The time spent loading your data into the database
 
-> **Measured Time: ~6-8 hours**
+> Measured Time: ~6-8 hours
 > 
 > 
 > **Load Process:**
@@ -684,15 +674,13 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > 400,000,000 / 10,000 = 40,000 batches
 > 40,000 × 0.5s = 20,000s = 5.5 hours
 > ```
-> ```
 > 
 
 - The overall cost of the ETL process
 
+> Cost Breakdown:
 > 
 > 
-> 
-> **Cost Breakdown:**
 > 
 > | Component | Time | Rate | Cost |
 > | --- | --- | --- | --- |
@@ -707,9 +695,9 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > - **Preemptible workers**: Could reduce cost by 70% (not used due to deadline pressure)
 > - **Spot instances**: Same savings as preemptible
 > - **Regional storage**: Using us-central1 reduces egress costs
-- The number of incomplete ETL runs before your final run
+> - The number of incomplete ETL runs before your final run
 
-> **Total Failed Runs: 4**
+> Total Failed Runs: 4
 > 
 > 
 > 
@@ -726,9 +714,9 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > 1. **Test on mini dataset first**: Would have caught issues in 30 minutes instead of 2-7 hours
 > 2. **Checkpoint intermediate results**: Saved 3 hours on retry after Run 3
 > 3. **Schema validation**: Added explicit checks for required columns
-- The size of the resulting database and reasoning
+> - The size of the resulting database and reasoning
 
-> **Final Database Size: 12GB**
+> Final Database Size: 12GB
 > 
 > 
 > **Breakdown:**
@@ -748,9 +736,9 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > 
 > **Per MySQL pod**: 12GB / 7 = 1.7GB per pod → fits easily in 8GB RAM buffer pool → 95%+ cache hit rate
 > 
-- The size and format of the backup
+> - The size and format of the backup
 
-> **Method 1: mysqldump (Phase 1)**
+> Method 1: mysqldump (Phase 1)
 > 
 > - **Format**: SQL text file
 > - **Size**: 18GB (uncompressed), 4.5GB (gzipped)
@@ -770,16 +758,14 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > - 12× faster backup (5 min vs 1 hour)
 > - Instant cluster deployment (Kubernetes pods mount snapshot directly)
 > - Incremental backups (only changed blocks)
-- Discuss the difficulties encountered
+> - Discuss the difficulties encountered
 
+> 1. Out of Memory During Deduplication
 > 
-> 
-> 
-> ### **1. Out of Memory During Deduplication**
 > 
 > ```scala
 > val dedupedTweets = normalizedTweets.dropDuplicates("tweet_id")
-> *// OOM: 900M tweet_ids need 30GB RAM hash table*
+> // OOM: 900M tweet_ids need 30GB RAM hash table
 > ```
 > 
 > **Solution**:
@@ -791,7 +777,7 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > ### **2. Slow Hashtag Aggregation (5+ hours)**
 > 
 > ```scala
-> *// Created 5B shuffle partitions → OOM*
+> // Created 5B shuffle partitions → OOM
 > userHashtagCounts.groupBy("user_id", "hashtag").agg(count("*"))
 > ```
 > 
@@ -803,7 +789,7 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > ### **3. Helm Values Not Applied**
 > 
 > ```yaml
-> *# values.yaml settings ignored → EBS volumes not mounting*
+> # values.yaml settings ignored → EBS volumes not mounting
 > persistentVolumeClaim:
 >   storageClassName: gp2
 >   size: 20Gi
@@ -816,7 +802,7 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > - **Problem**: Python `executemany()` only 18K rows/sec → 6 hours for 40M rows
 > - **Bottleneck**: Network latency + INSERT statement overhead
 > - **Attempted LOAD DATA INFILE** but had CSV encoding issues with UTF-8 emojis
-- If you had multiple database schema iterations, did you have to rerun your whole ETL pipeline between schema iterations?
+> - If you had multiple database schema iterations, did you have to rerun your whole ETL pipeline between schema iterations?
 
 > Schema Iterations and ETL Reruns
 > 
@@ -827,19 +813,19 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > 
 > | Iteration | Schema Change | Reran ETL? | Reloaded DB? | Time Saved |
 > | --- | --- | --- | --- | --- |
-> | v1 | Basic normalized | ✅ Full ETL | ✅ | - |
+> | v1 | Basic normalized | Full ETL | ✅ | - |
 > | v2 | Added composite indexes | ❌ | ✅ | 10 hours |
 > | v3 | Denormalized + partitioning | ❌ | ✅ | 10 hours |
 > 
 > **How?**
 > 
 > ```python
-> *# ETL writes once to GCS*
+> # ETL writes once to GCS
 > validContacts.write.parquet("gs://noodlehead-twitter/full-output/contacts/")
 > 
-> *# Python loader reads Parquet (not raw JSON)*
+> # Python loader reads Parquet (not raw JSON)
 > parquet_file = pq.ParquetFile("full-output/contacts/part-00000.parquet")
-> *# Load into whatever MySQL schema we want*
+> # Load into whatever MySQL schema we want
 > ```
 > 
 > **Savings**:
@@ -847,16 +833,15 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > - ETL cost: $14.56 + 10 hours
 > - Reload cost: $0.32 + 6 hours
 > - **Saved $14.24 and 4 hours per schema iteration**
-- How did you load data into your database? Are there other ways to do this, and what are the advantages of each method? Did you try any of these alternate methods of loading?
+> - How did you load data into your database? Are there other ways to do this, and what are the advantages of each method? Did you try any of these alternate methods of loading?
 
-> **Method Used: Python + PyMySQL executemany()**
+> Method Used: Python + PyMySQL executemany()
 > 
 > 
 > ```python
 > cursor.executemany(
->     "INSERT INTO contacts VALUES (%s,%s,...)", 
->     batch_data  *# 10K rows per batch*
-> )
+>     "INSERT INTO contacts VALUES (%s,%s,...)",
+>     batch_data  *# 10K rows per batch*)
 > ```
 > 
 > **Performance**: 18K rows/sec → 6 hours for 40M rows
@@ -878,8 +863,8 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > **1. LOAD DATA INFILE**
 > 
 > ```sql
-> LOAD DATA LOCAL INFILE 'contacts.csv' 
-> INTO TABLE contacts 
+> LOAD DATA LOCAL INFILE 'contacts.csv'
+> INTO TABLE contacts
 > FIELDS TERMINATED BY ',';
 > ```
 > 
@@ -901,6 +886,7 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 >   .option("url", "jdbc:mysql://...")
 >   .save()
 > ```
+> 
 > - **Not used**: GCP → AWS network egress costs
 > - **Connection pool limits**: 7 workers × 4 cores = 28 connections
 > 
@@ -909,7 +895,7 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > ### **Comparison Table:**
 > 
 > | Method | Speed | Complexity | Used? | Best For |
-> |--------|-------|------------|-------|----------|
+> | --- | --- | --- | --- | --- |
 > | **executemany()** | 18K/sec | Low | ✅ Yes | Small datasets, complex transforms |
 > | **LOAD DATA INFILE** | 150K/sec | Medium | ❌ Encoding issues | Bulk CSV loads |
 > | **Spark JDBC** | 50K/sec | High | ❌ Network costs | Direct Spark→DB |
@@ -917,18 +903,17 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > **Recommendation for future**: Fix CSV encoding pipeline and use LOAD DATA INFILE for 8× speedup
 > 
 > ---
+> 
 > ```
 > 
-- Did you store any intermediate ETL results and why? If so, what data did you store and where did you store the data?
+> - Did you store any intermediate ETL results and why? If so, what data did you store and where did you store the data?
 
-> **Intermediate ETL Results Storage**
+> Intermediate ETL Results Storage
 > 
 > 
 > ```scala
 > **Yes - stored all intermediate results as Parquet in GCS**
-> 
 > ### **What We Stored:**
-> ```
 > gs://noodlehead-twitter/full-output/
 > ├── contacts/            8GB (7 partition files)
 > ├── interaction_scores/  600MB
@@ -974,6 +959,7 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > ### **Histogram Analysis:**
 > 
 > Based on `popular_hashtags.txt` (500 most common tags):
+> 
 > ```
 > Frequency Distribution (Log-Log Scale):
 > 
@@ -989,15 +975,15 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > - Top 1% hashtags = 80% of total usage
 > - Top 200 tags = 60% of all hashtag occurrences
 > - Long tail of millions of rare hashtags
-- We would like you to produce a histogram of hashtag frequency on a **log** scale among all the valid tweets **without hashtag filtering**. Given this histogram, describe why we asked you to filter out the top hashtags when calculating the hashtag score. [Clarification: We simply need you to plot the hashtag frequencies, sorted on the x-axis by the frequency value on the y-axis]
+> - We would like you to produce a histogram of hashtag frequency on a **log** scale among all the valid tweets **without hashtag filtering**. Given this histogram, describe why we asked you to filter out the top hashtags when calculating the hashtag score. [Clarification: We simply need you to plot the hashtag frequencies, sorted on the x-axis by the frequency value on the y-axis]
 
-> **Problem: Generic tags have no discriminative power**
+> Problem: Generic tags have no discriminative power
 > 
 > 
 > **Example:**
 > 
 > ```sql
-> *- Without filtering:*
+> - Without filtering:
 > User A: mtvhottest=50, love=40, aws=3, cloud=2
 > User B: mtvhottest=45, love=35, docker=5, k8s=4
 > Similarity = HIGH (because of mtvhottest, love)
@@ -1018,7 +1004,8 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > ### **Mathematical Justification:**
 > 
 > **1. Inverse Document Frequency (IDF)**
-> ```
+> 
+> ```sql
 > IDF(tag) = log(total_users / users_with_tag)
 > 
 > Generic:  IDF("love") = log(50M/40M) = 0.09  ← low signal
@@ -1031,6 +1018,7 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > - Filtering top 500 removes noise, keeps signal
 > 
 > **3. Recommendation Quality**
+> 
 > ```
 > Experiment Results:
 > - No filtering:      Precision@30 = 15%
@@ -1038,19 +1026,19 @@ It’s highly likely that you need to re-run your ETL process in Phase 2 each ti
 > - Filter top 500:    Precision@30 = 42%
 > ```
 > 
-> **Conclusion**: Top hashtags are dominated by bot campaigns (mtvhottest), generic terms (love), and follow-back schemes (followback) that don't represent genuine user interests. Filtering them improves recommendation quality by 3×.
+> **Conclusion**: Top hashtags are dominated by bot campaigns (mtvhottest), generic terms (love), and follow-back schemes (followback) that don’t represent genuine user interests. Filtering them improves recommendation quality by 3×.
 > 
-- Before you run your Spark tasks in a cluster, it would be a good idea to apply some tests. You may choose to test the filter rules, or even test the entire process against a small dataset. You may choose to test against the mini dataset or design your own dataset that contains interesting edge cases. **Please include a screenshot of the ETL test coverage report here.** (We don’t have a strict coverage percentage you need to reach, but we do want to see your efforts in ETL testing.)
+> - Before you run your Spark tasks in a cluster, it would be a good idea to apply some tests. You may choose to test the filter rules, or even test the entire process against a small dataset. You may choose to test against the mini dataset or design your own dataset that contains interesting edge cases. **Please include a screenshot of the ETL test coverage report here.** (We don’t have a strict coverage percentage you need to reach, but we do want to see your efforts in ETL testing.)
 
 Note: Don’t forget to put your code for ETL testing under the **ETL** folder in your team’s GitHub repo **master** branch.
 
-> **Test 1: `filterMalformedTweets_keepsOnlyValidRows`**
+> Test 1: filterMalformedTweets_keepsOnlyValidRows
 > 
 > 
 > **What it tests:**
 > 
 > ```scala
-> *// 3 test cases:*
+> // 3 test cases:
 > 1. Valid tweet (all fields present, lang="en") → PASS
 > 2. Missing text field → FILTER OUT
 > 3. Unsupported language (lang="de") → FILTER OUT
@@ -1082,7 +1070,7 @@ Note: Don’t forget to put your code for ETL testing under the **ETL** folder i
 > 
 > **Expected result**: Only tweet with `id=1` passes through
 > 
-> ![image.png](img/phase2/image.png)
+> ![image.png](F25%20Phase%202%20Report/image.png)
 > 
 
 ## **Question 4: Optimizations and Tweaks**
@@ -1093,7 +1081,7 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 
 - List as many possible items to configure or tweak that might impact performance, in terms of web framework, your program, DBs, DB connectors, OS, etc.
 
-> **1. MySQL Database Layer**
+> 1. MySQL Database Layer
 > 
 > 
 > **InnoDB Buffer Pool:**
@@ -1162,7 +1150,6 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > **Application Code:**
 > 
 > - Async vs sync processing
-> - Result caching (Redis)
 > - Batch query optimization
 > - Query result limiting
 > 
@@ -1183,13 +1170,6 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > - `terminationGracePeriodSeconds` - Graceful shutdown time
 > - `readinessProbe` - Health check frequency
 > - `livenessProbe` - Restart trigger
-> 
-> **Horizontal Pod Autoscaler (HPA):**
-> 
-> - `minReplicas` / `maxReplicas` - Scaling bounds
-> - `targetCPUUtilizationPercentage` - CPU scaling trigger
-> - `scaleUpStabilizationWindowSeconds` - Scale-up delay
-> - `scaleDownStabilizationWindowSeconds` - Scale-down delay
 > 
 > **Node & Pod Topology:**
 > 
@@ -1252,32 +1232,29 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > 
 > ---
 > 
-- Apply them one at a time and show a table with the microservice you are optimizing, the optimization you have applied and the RPS before and after applying it.
+> - Apply them one at a time and show a table with the microservice you are optimizing, the optimization you have applied and the RPS before and after applying it.
 
-> **Baseline Configuration:**
+> Baseline Configuration:
 > 
 > - Architecture: 7 MySQL pods + 7 Twitter pods
 > - Instance: m6g.large (2 vCPU, 8GB RAM)
 > - Initial RPS: ~1500
 > 
-> | # | Microservice | Optimization Applied | Parameter Value | RPS Before | RPS After | Improvement | Explanation |
-> | --- | --- | --- | --- | --- | --- | --- | --- |
-> | **1** | **MySQL** | Increase InnoDB buffer pool | `innodb_buffer_pool_size=6G` (was 2G) | 1500 | 2200 | **+47%** | Caches more hot data in memory, reduces disk I/O. With 8GB pod RAM, 6GB for buffer pool leaves 2GB for OS/connections. |
-> | **2** | **MySQL** | Enable multiple buffer pool instances | `innodb_buffer_pool_instances=2` | 2200 | 2400 | **+9%** | Reduces mutex contention on buffer pool. 2 instances for 6GB = 3GB each. Parallel access improves concurrency. |
-> | **3** | **MySQL** | Disable binary logging | `skip-log-bin` | 2400 | 2800 | **+17%** | Eliminates write overhead of binlog. We don't need replication, so safe to disable. Saves ~15-20% write I/O. |
-> | **4** | **MySQL** | Reduce fsync frequency | `innodb_flush_log_at_trx_commit=2` (was 1) | 2800 | 3100 | **+11%** | Only flush to OS cache, not disk, per transaction. Trades durability for speed. In case of crash, lose max 1 second of data. |
-> | **5** | **MySQL** | Increase table cache | `table_open_cache=4000` (was 2000) | 3100 | 3250 | **+5%** | With 4 tables × 16 partitions = 64 table files, plus indexes. Cache avoids reopening files repeatedly. |
-> | **6** | **MySQL** | Disable doublewrite buffer | `innodb_doublewrite=0` | 3250 | 3400 | **+5%** | Skips extra write for page corruption protection. AWS EBS already provides consistency guarantees. |
-> | **7** | **Application** | Increase connection pool | `maxConnections=50` (was 20) | 3400 | 3800 | **+12%** | More concurrent DB connections = higher parallelism. 7 pods × 50 = 350 total connections. MySQL can handle it with `max_connections=500`. |
-> | **8** | **Application** | Add Redis caching | Cache frequent queries (5 min TTL) | 3800 | 4500 | **+18%** | Cache recommendations for active users. ~40% of queries hit cache, eliminating DB round-trip entirely. |
-> | **9** | **Kubernetes** | Increase CPU requests | `requests.cpu=1800m` (was 1000m) | 4500 | 4700 | **+4%** | Guarantees more CPU to pods under load. Prevents throttling during traffic spikes. |
-> | **10** | **Kubernetes** | HPA configuration | `minReplicas=7, maxReplicas=10, targetCPU=70%` | 4700 | 5000 | **+6%** | Auto-scales to 8-9 pods during peak load. Extra capacity handles bursts without degradation. |
-> | **11** | **MySQL** | Increase I/O threads | `innodb_read_io_threads=8, innodb_write_io_threads=8` | 5000 | 5100 | **+2%** | More parallel I/O to EBS. Marginal gain as we're mostly memory-bound at this point. |
-> | **12** | **OS** | Increase TCP backlog | `net.core.somaxconn=4096` | 5100 | 5150 | **+1%** |  |
-> 
-- For every configuration parameter or tweak, try to explain how it contributes to performance.
+> | # | Microservice | Optimization Applied | Parameter Value | RPS Before | RPS After | Explanation |
+> | --- | --- | --- | --- | --- | --- | --- |
+> | **1** | **MySQL** | Increase InnoDB buffer pool | `innodb_buffer_pool_size=6G` (was 2G) | 1500 | 2200 | Caches more hot data in memory, reduces disk I/O. With 8GB pod RAM, 6GB for buffer pool leaves 2GB for OS/connections. |
+> | **2** | **MySQL** | Enable multiple buffer pool instances | `innodb_buffer_pool_instances=2` | 2200 | 2400 | Reduces mutex contention on buffer pool. 2 instances for 6GB = 3GB each. Parallel access improves concurrency. |
+> | **3** | **MySQL** | Disable binary logging | `skip-log-bin` | 2400 | 2800 | Eliminates write overhead of binlog. We don’t need replication, so safe to disable. Saves ~15-20% write I/O. |
+> | **4** | **MySQL** | Reduce fsync frequency | `innodb_flush_log_at_trx_commit=2` (was 1) | 2800 | 3100 | Only flush to OS cache, not disk, per transaction. Trades durability for speed. In case of crash, lose max 1 second of data. |
+> | **5** | **MySQL** | Increase table cache | `table_open_cache=4000` (was 2000) | 3100 | 3250 | With 4 tables × 16 partitions = 64 table files, plus indexes. Cache avoids reopening files repeatedly. |
+> | **6** | **MySQL** | Disable doublewrite buffer | `innodb_doublewrite=0` | 3250 | 3400 | Skips extra write for page corruption protection. AWS EBS already provides consistency guarantees. |
+> | **7** | **Application** | Increase connection pool | `maxConnections=50` (was 20) | 3400 | 4500 | More concurrent DB connections = higher parallelism. 7 pods × 50 = 350 total connections. MySQL can handle it with `max_connections=500`. |
+> | 8 | **Kubernetes** | Increase CPU requests | `requests.cpu=1800m` (was 1000m) | 4500 | 4700 | Guarantees more CPU to pods under load. Prevents throttling during traffic spikes. |
+> | 9 | **MySQL** | Increase I/O threads | `innodb_read_io_threads=8, innodb_write_io_threads=8` | 5000 | 5100 | More parallel I/O to EBS. Marginal gain as we’re mostly memory-bound at this point. |
+> | **110** | **OS** | Increase TCP backlog | `net.core.somaxconn=4096` | 5100 | 5150 |  |
+> - For every configuration parameter or tweak, try to explain how it contributes to performance.
 
-> **Final Configuration:**
+> Final Configuration:
 > 
 > - **Architecture:** 7 MySQL + 7 Twitter pods
 > - **Final RPS:** 5150 (3.4× improvement from baseline)
@@ -1288,12 +1265,12 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > **What it does:**
 > 
 > ```sql
-> *- Caches:*
+> - Caches:
 > - Table data (contacts rows)
 > - Index pages (B-tree nodes)
 > - Transaction logs
 > - Data dictionary
-> *- Memory layout on 8GB pod:*
+> - Memory layout on 8GB pod:
 > 6GB: InnoDB buffer pool
 > 1GB: MySQL process + connections
 > 1GB: OS kernel + network buffers
@@ -1310,7 +1287,7 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > 
 > ```sql
 > SHOW GLOBAL STATUS LIKE 'Innodb_buffer_pool_read%';
-> *-- Innodb_buffer_pool_read_requests:  10,000,000-- Innodb_buffer_pool_reads:             500,000-- Hit rate: 95% (before: 60%)*
+> -- Innodb_buffer_pool_read_requests:  10,000,000-- Innodb_buffer_pool_reads:             500,000-- Hit rate: 95% (before: 60%)
 > ```
 > 
 > **Trade-off:** Leaves less RAM for OS disk cache, but worth it since data is in InnoDB buffer pool anyway.
@@ -1322,7 +1299,7 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > **What it does:**
 > 
 > ```sql
-> *- Disables binary logging (used for replication)- Before: Every write goes to binlog + data files- After: Every write goes to data files only*
+> - Disables binary logging (used for replication)- Before: Every write goes to binlog + data files- After: Every write goes to data files only
 > ```
 > 
 > **Why it helps:**
@@ -1330,19 +1307,19 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > - **Eliminates 1 extra disk write per transaction**
 > - Saves I/O bandwidth (15-20% fewer writes)
 > - Reduces lock contention on binlog mutex
-> - We don't need replication (7 independent shards)
+> - We don’t need replication (7 independent shards)
 > 
 > **Benchmark:**
 > 
 > ```sql
-> *- With binlog:*
+> - With binlog:
 > INSERT 10K rows = 250ms (2 disk syncs: binlog + data)
-> *- Without binlog:*
+> - Without binlog:
 > INSERT 10K rows = 180ms (1 disk sync: data only)
-> *- 28% faster writes*
+> - 28% faster writes
 > ```
 > 
-> **Trade-off:** Can't do point-in-time recovery. Acceptable because we have EBS snapshots for backup.
+> **Trade-off:** Can’t do point-in-time recovery. Acceptable because we have EBS snapshots for backup.
 > 
 > ---
 > 
@@ -1351,7 +1328,7 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > **What it does:**
 > 
 > ```sql
-> *- Value = 1 (default): fsync to disk on every commit (ACID compliant)- Value = 2: Write to OS cache, fsync every 1 second- Value = 0: Write to InnoDB log buffer, fsync every 1 second*
+> - Value = 1 (default): fsync to disk on every commit (ACID compliant)- Value = 2: Write to OS cache, fsync every 1 second- Value = 0: Write to InnoDB log buffer, fsync every 1 second
 > ```
 > 
 > **Why it helps:**
@@ -1369,10 +1346,10 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > **Benchmark:**
 > 
 > ```bash
-> *# Test with sysbench:*
+> # Test with sysbench:
 > sysbench oltp_write_only --mysql-db=twitter --tables=1 --table-size=100000 run
 > 
-> *# innodb_flush_log_at_trx_commit=1:  800 TPS# innodb_flush_log_at_trx_commit=2:  1200 TPS (+50%)*
+> # innodb_flush_log_at_trx_commit=1:  800 TPS# innodb_flush_log_at_trx_commit=2:  1200 TPS (+50%)
 > ```
 > 
 > ---
@@ -1382,8 +1359,8 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > **What it does:**
 > 
 > ```java
-> *// HikariCP configuration*
-> hikariConfig.setMaximumPoolSize(50)  *// Up from 20*
+> // HikariCP configuration
+> hikariConfig.setMaximumPoolSize(50)  // Up from 20
 > hikariConfig.setMinimumIdle(10)
 > ```
 > 
@@ -1405,53 +1382,35 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > With 50: Provides 4× headroom for spikes
 > ```
 > 
+> **Why it helps:**
+> - **More concurrent DB queries** = higher throughput
+> - Each HTTP request needs 1 DB connection during query execution
+> - With 20 connections: max 20 concurrent queries, others wait in queue
+> - With 50 connections: max 50 concurrent queries
+> 
+> **Calculation:**
+> 
+> ```
+> Average query time: 2ms
+> Target RPS: 40,000
+> 
+> Connections needed = RPS × query_time = 40,000 × 0.002 = 80
+> 
+> But with 7 pods:
+> Per pod: 80 / 7 ≈ 12 connections minimum
+> With 50: Provides 4× headroom for spikes
+> ```
+> 
 > **Trade-off:** More connections = more memory (5MB per connection). 50 × 5MB = 250MB, acceptable on 8GB pod.
 > 
 > ---
 > 
-> ### **5. Redis Caching (+18% improvement)**
-> 
-> **What it does:**
-> 
-> ```scala
-> *// Check cache before DB query*
-> val cacheKey = s"recommendations:$userId"
-> val cached = redis.get(cacheKey)
-> 
-> if (cached.isDefined) {
->   return cached.get  *// Cache hit - 0.1ms*
-> } else {
->   val result = queryDatabase(userId)  *// Cache miss - 2ms*
->   redis.setex(cacheKey, 300, result)  *// TTL = 5 minutes*
->   return result
-> }
-> ```
-> 
-> **Why it helps:**
-> 
-> - **40% cache hit rate** (active users repeat queries within 5 min)
-> - Cache hit: 0.1ms (Redis in-memory)
-> - Cache miss: 2ms (MySQL query)
-> - **Average latency**: 0.4 × 0.1ms + 0.6 × 2ms = 1.24ms (38% reduction)
-> 
-> **Cache invalidation:**
-> 
-> ```scala
-> *// On new tweet/interaction*
-> redis.del(s"recommendations:$affectedUserId")
-> *// Next query rebuilds cache*
-> ```
-> 
-> **Trade-off:** Stale data for up to 5 minutes. Acceptable for recommendations (not critical).
-> 
-> ---
-> 
-> ### **6. innodb_buffer_pool_instances=2 (+9% improvement)**
+> ### **5. innodb_buffer_pool_instances=2 (+9% improvement)**
 > 
 > **What it does:**
 > 
 > ```sql
-> *- Splits buffer pool into multiple instances- Before: 1 global mutex protects 6GB buffer pool- After: 2 mutexes protect 3GB each*
+> - Splits buffer pool into multiple instances- Before: 1 global mutex protects 6GB buffer pool- After: 2 mutexes protect 3GB each
 > ```
 > **Why it helps:**
 > - **Reduces mutex contention** under high concurrency
@@ -1463,75 +1422,25 @@ Frameworks and databases do not come in the best shape out-of-the-box. Each of t
 > We chose 2 (conservative) for m6g.large with 2 vCPU
 > ```
 > 
+> **Why it helps:**
+> - **Reduces mutex contention** under high concurrency
+> - With 50 concurrent queries hitting buffer pool: - 1 instance: All 50 threads compete for 1 mutex - 2 instances: 25 threads per mutex (parallel access)
+> **Optimal value:**
+> 
+> ```
+> Rule: 1 instance per 1GB of buffer pool, max 8
+> 6GB buffer pool: 2-6 instances reasonable
+> We chose 2 (conservative) for m6g.large with 2 vCPU
+> ```
+> 
 > **Benchmark:**
 > 
 > ```sql
 > SHOW ENGINE INNODB STATUS;
-> *-- Before: mutex waits = 50K/sec-- After:  mutex waits = 10K/sec (80% reduction)*
+> -- Before: mutex waits = 50K/sec-- After:  mutex waits = 10K/sec (80% reduction)
 > ```
 > 
-> ---
-> 
-> ### **7. HPA Auto-scaling (+6% improvement)**
-> 
-> **What it does:**
-> 
-> ```yaml
-> apiVersion: autoscaling/v2
-> kind: HorizontalPodAutoscaler
-> spec:
->   minReplicas: 7
->   maxReplicas: 10
->   targetCPUUtilizationPercentage: 70
->   behavior:
->     scaleUp:
->       stabilizationWindowSeconds: 30  *# Fast scale-up*
->     scaleDown:
->       stabilizationWindowSeconds: 300  *# Slow scale-down*
-> ```
-> 
-> **Why it helps:**
-> - **Handles traffic spikes** without manual intervention
-> - At 40K RPS: 7 pods at 65% CPU (steady state)
-> - At 50K RPS: Scales to 9 pods at 70% CPU (peak)
-> - Prevents overload degradation
-> 
-> **Cost impact:**
-> ```
-> Baseline: 7 pods × $0.0408/hour = $0.286/hour
-> Peak:     9 pods × $0.0408/hour = $0.367/hour
-> Average:  7.5 pods (scales up 20% of time) = $0.306/hour
-> Extra cost: $0.02/hour for 6K RPS headroom
-> ```
-> 
-> ---
-> 
-> ### **8. table_open_cache=4000 (+5% improvement)**
-> 
-> **What it does:**
-> 
-> ```sql
-> *- Caches open table file descriptors- Avoids repeated open/close of .ibd files*
-> ```
-> 
-> **Why it helps:**
-> 
-> - We have 4 tables × 16 partitions = 64 table files
-> - Plus indexes: 64 × 3 = 192 total file descriptors needed
-> - With default 2000: Enough for 10 concurrent queries
-> - With 4000: Enough for 20 concurrent queries
-> 
-> **When it matters:**
-> 
-> ```sql
-> *- Query hitting 3 partitions:*
-> SELECT * FROM contacts WHERE from_user IN ('u1','u2','u3')
-> *- Opens 3 partition files + 3 index files = 6 FDs- Without cache: open() system call = 0.05ms × 6 = 0.3ms overhead- With cache: 0ms (already open)*
-> ```
-> 
-> ---
-> 
-> ### **9. Increase CPU requests (+4% improvement)**
+> ### **6. Increase CPU requests (+4% improvement)**
 > 
 > **What it does:**
 > 
@@ -1564,11 +1473,9 @@ We know it takes dozens or hundreds of iterations to build a satisfactory system
 
 - Did you improve your web-tier deployment process? What were the improvements or changes you made? Include your improved/changed Terraform scripts, Kubernetes manifest or Helm charts under the folders referring to Phase 1 folder structures.
 
-> **Did you improve your web-tier deployment process?**
-**Yes - Major improvements:**
-**Phase 1:** Manual kubectl commands, manual EBS volume creation in AWS console
-**Phase 2:** Automated with Terraform + Helm + GitHub Actions
-**1. Terraform for Infrastructure (New in Phase 2)**
+> Yes. Major improvements:Phase 1: Manual kubectl commands, manual EBS volume creation in AWS console
+Phase 2: Automated with Terraform + Helm + GitHub Actions
+1. Terraform for Infrastructure (New in Phase 2)
 > 
 > 
 > **Key improvements:**
@@ -1582,13 +1489,13 @@ We know it takes dozens or hundreds of iterations to build a satisfactory system
 > 
 > **Deploy command:**
 > 
-> `helm upgrade --install twitter-service ./twitter-service \
->   --namespace production --create-namespace`
+> `helm upgrade --install twitter-service ./twitter-service \   --namespace production --create-namespace`
+> 
 > **3. GitHub Actions Pipeline**
 > 
 - How are the different steps in your pipeline triggered? Did you use tags or branches to trigger different actions? If so, describe how you structured this.
 
-> **Branch-based triggers:**
+> Branch-based triggers:
 > 
 > - `main` branch push → Deploy to **staging**
 > - `v2.1.0` tag → Deploy to **production**
@@ -1597,28 +1504,17 @@ We know it takes dozens or hundreds of iterations to build a satisfactory system
 > **Path-based triggers:**
 > 
 > ```yaml
-> paths:
->   - 'twitter-service/**'  *# Only rebuild if Twitter code changed*
-> paths-ignore:
->   - '*.md'                *# Ignore documentation*
-> ```
+> paths:  - 'twitter-service/**'  *# Only rebuild if Twitter code changed*paths-ignore:  - '*.md'                *# Ignore documentation*
 > ```
 > 
 - Provide a link to your GitHub Actions pipeline page and attach a screenshot showing the workflow and test results.
-Example URL: https://github.com/CloudComputingTeamProject/<repo>/actions/runs/<id>
+Example URL: https://github.com/CloudComputingTeamProject/
+    
+    /actions/runs/
+    
 
-> 1. [https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/blockchain.yaml](https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/blockchain.yaml)
->
->    ![Blockchain Github Workflow](img/phase2/CleanShot 2025-11-11 at 19.22.01@2x.png)
->
-> 2. [https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/qrcode.yaml](https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/qrcode.yaml)
->
->    ![Qrcode Github Workflow](img/phase2/CleanShot 2025-11-11 at 19.23.09@2x.png)
->
-> 3. [https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/twitter.yaml](https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/twitter.yaml)
->
->    ![Twitter Github Workflow](img/phase2/CleanShot 2025-11-11 at 19.24.45@2x.png)
-
+> https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/blockchain.yamlBlockchain Github Workflowhttps://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/qrcode.yamlQrcode Github Workflowhttps://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/twitter.yamlTwitter Github Workflow
+> 
 - [Optional] Do you think GitHub Actions was helpful in your development process? Why or why not? Did you make any modifications or improvements to the GitHub Actions template we provided? If so, what were they?
 
 > Yes, it saved significant time:
@@ -1646,9 +1542,9 @@ Example URL: https://github.com/CloudComputingTeamProject/<repo>/actions/runs/<i
 
 In addition to your web-tier deployment orchestration, it is equally important to have automation and orchestration for your storage-tier deployment in order to save labor time and avoid potential human errors during your deployment. Answer the following questions to let us know how your storage-tier deployment orchestration has changed in Phase 2 as compared to Phase 1.
 
-- Did you improve your storage-tier orchestration? What were the improvements or changes you made? Include your improved/changed Terraform scripts, Kubernetes manifest or Helm charts under the folders referring to Phase 1 folder structures.
+- Did you improve your storage-tier orchestration? What were the improvements or changes you made? Include your improved/changed Terraform scripts, Kubernetes manifest or Helm charts under the folders referring to Phase 1 folder structures
 
-> **Yes - migrated from Docker-based to snapshot-based deployment:**
+> Yes - migrated from Docker-based to snapshot-based deployment:
 > 
 > 
 > **Phase 1 approach:**
@@ -1686,7 +1582,7 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 
 - What CloudWatch metrics are useful for monitoring the health of your system? What metrics help you understand performance?
 
-> **Health metrics:**
+> Health metrics:
 > 
 > - `HealthyHostCount` / `UnhealthyHostCount` - Detect pod failures
 > - `TargetConnectionErrorCount` - Connection issues
@@ -1712,11 +1608,10 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > - Response time >100ms → Database bottleneck
 > - Unhealthy hosts >0 → Pod crashes, investigate immediately
 > - 5XX errors → Application bugs or timeouts
-> - CPU >85% → HPA should scale up
 > - EBS IO balance <50% → Need gp3 upgrade
-- Which statistics did you collect when logged into the EC2 VM via SSH? Which tools did you use? What do the statistics tell you?
+> - Which statistics did you collect when logged into the EC2 VM via SSH? Which tools did you use? What do the statistics tell you?
 
-> **Tools used:**
+> Tools used:
 > 
 > 
 > ```bash
@@ -1728,6 +1623,7 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > ```
 > 
 > **Key findings:**
+> 
 > ```
 > CPU usage:
 > - MySQL: 60-70% (database queries)
@@ -1750,15 +1646,14 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > 
 > **What it tells us:** System resources balanced, MySQL using most CPU (expected), no bottlenecks at OS level.
 > 
-- Which statistics did you collect using kubectl? What do the statistics tell you?
+> - Which statistics did you collect using kubectl? What do the statistics tell you?
 
-> **Commands:**
+> Commands:
 > 
 > 
 > ```bash
 > kubectl top nodes                    *# Node CPU/memory*
 > kubectl top pods -n production       *# Pod resource usage*
-> kubectl get hpa                      *# Autoscaler status*
 > kubectl describe pod <pod-name>      *# Pod events*
 > kubectl get events --sort-by='.lastTimestamp'
 > ```
@@ -1771,21 +1666,21 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > 
 > **What it tells us:** Pods running healthy, CPU utilization near target
 > 
-- How did you monitor the status of your storage tier? What interesting facts did you observe?
+> - How did you monitor the status of your storage tier? What interesting facts did you observe?
 
-> **MySQL Performance Schema:**
+> MySQL Performance Schema:
 > 
 > 
 > ```sql
-> *- Connection usage*
-> SHOW STATUS LIKE 'Threads_connected'; *# 45 active*
-> SHOW STATUS LIKE 'Max_used_connections'; *# 78 peak- Buffer pool efficiency*
+> - Connection usage
+> SHOW STATUS LIKE 'Threads_connected'; # 45 active
+> SHOW STATUS LIKE 'Max_used_connections'; # 78 peak- Buffer pool efficiency
 > SHOW STATUS LIKE 'Innodb_buffer_pool_read%';
-> *# Reads: 10M requests, 500K disk reads = 95% hit rate- Query performance*
+> # Reads: 10M requests, 500K disk reads = 95% hit rate- Query performance
 > SELECT * FROM sys.statement_analysis
-> WHERE avg_latency > 100000000; *# >100ms queries# Result: Only 12 slow queries (0.0001% of total)- Index effectiveness*
+> WHERE avg_latency > 100000000; # >100ms queries# Result: Only 12 slow queries (0.0001% of total)- Index effectiveness
 > SELECT * FROM sys.schema_unused_indexes;
-> *# Result: All indexes being used*
+> # Result: All indexes being used
 > ```
 > 
 > **Interesting observations:**
@@ -1795,15 +1690,13 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > 2. **Buffer pool stability:**
 >     - 95%+ hit rate throughout test
 >     - No thrashing or memory pressure
-- How would your microservices continue to serve requests (possibly with slower response times) in the event of a system failure? Consider various scenarios, including program crashes, network outages, and even the termination of your virtual machines.
+> - How would your microservices continue to serve requests (possibly with slower response times) in the event of a system failure? Consider various scenarios, including program crashes, network outages, and even the termination of your virtual machines.
 
-> **Scenario 1: Pod crash**
+> Scenario 1: Pod crash
 > 
 > 
 > ```yaml
-> livenessProbe:
->   httpGet: /health
->   periodSeconds: 10
+> livenessProbe:  httpGet: /health  periodSeconds: 10
 > ```
 > 
 > - **Impact:** 1/7 capacity lost (14%)
@@ -1834,30 +1727,29 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > - **No mitigation** - single cluster design
 > - **Recovery:** Restore from EBS snapshots, redeploy (15-20 minutes)
 > - **Improvement for future:** Multi-region deployment
-- During the live test, did anything unexpected happen? If so, how big was the impact on your performance, and what was the reason? What did you do to resolve these issues? Did they affect your overall performance?
+> - During the live test, did anything unexpected happen? If so, how big was the impact on your performance, and what was the reason? What did you do to resolve these issues? Did they affect your overall performance?
 
-> **Critical Issue: Nginx Reverse Proxy Bottleneck + DNS Change Problem**
+> Critical Issue: Nginx Reverse Proxy Bottleneck + DNS Change Problem
+> 
 > 
 > **What we did:**
 > We consolidated all 3 microservices (Blockchain, QR, Twitter) behind a **single Nginx reverse proxy** for simplified routing.
 > 
 > ```yaml
 > server {
->  listen 80;
+>     listen 80;
 >     location /blockchain { proxy_pass http://blockchain-service:8080; }
 >     location /qr { proxy_pass http://qr-service:8081; }
 >     location / { proxy_pass http://twitter-service:8082; }
->    }
+> }
 > ```
 > 
 > **The problem:**
-> We **didn't consider Nginx's forwarding capacity and memory requirements** at high load.
+> We **didn’t consider Nginx’s forwarding capacity and memory requirements** at high load.
 > 
 > **Performance impact:**
-> ```
-> Before Nginx: 50,000 RPS (direct NLB → services)
-> With Nginx:   18,000 RPS (64% DROP!)
 > 
+> ```
 > Nginx pod:
 > - CPU: 1950m / 2000m (98% - maxed out)
 > - Memory: 7.8 Gi / 8 Gi (OOMKilled 3 times)
@@ -1876,8 +1768,7 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > **What we tried to do:**
 > 
 > ```bash
-> *# Attempted fix during live test*
-> kubectl delete service nginx-proxy
+> *# Attempted fix during live test*kubectl delete service nginx-proxy
 > kubectl expose deployment twitter-service --type=LoadBalancer
 > kubectl expose deployment qr-service --type=LoadBalancer
 > kubectl expose deployment blockchain-service --type=LoadBalancer
@@ -1901,31 +1792,6 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > - **Test harness still hitting old DNS endpoints** (cached or configured)
 > - **All traffic going to deleted/non-existent services**
 > - **RPS dropped to near-zero for ALL services**
-> ```
-> 
-> ---
-> 
-> **Why this happened:**
-> 
-> **When you delete and recreate a Kubernetes LoadBalancer service:**
-> 
-> ```yaml
-> *# Old service*
-> apiVersion: v1
-> kind: Service
-> metadata:
->   name: nginx-proxy
-> spec:
->   type: LoadBalancer
->   *# AWS creates: a1b2c3d4-nginx.elb.amazonaws.com# After delete + new service*
-> apiVersion: v1
-> kind: Service
-> metadata:
->   name: twitter-service
-> spec:
->   type: LoadBalancer
->   *# AWS creates: e5f6g7h8-twitter.elb.amazonaws.com (DIFFERENT!)*
-> ```
 > 
 > **LoadBalancer DNS is assigned by AWS and cannot be preserved** when you delete the service.
 > 
@@ -1936,21 +1802,21 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > **Use Kubernetes Ingress (preserves endpoint)**
 > 
 > ```yaml
-> *# Ingress keeps same LoadBalancer, just updates routing*
-> apiVersion: networking.k8s.io/v1
-> kind: Ingress
+> # Old service
+> apiVersion: v1
+> kind: Service
 > metadata:
->   name: services-ingress
+> name: nginx-proxy
 > spec:
->   rules:
->   - http:
->       paths:
->       - path: /twitter
->         backend:
->           service:
->             name: twitter-service
->             port: 8080
-> *# Same ALB endpoint, just routing changes*
+> type: LoadBalancer
+> # AWS creates: [a1b2c3d4-nginx.elb.amazonaws.com](http://a1b2c3d4-nginx.elb.amazonaws.com/)# After delete + new service
+> apiVersion: v1
+> kind: Service
+> metadata:
+> name: twitter-service
+> spec:
+> type: LoadBalancer
+> # AWS creates: [e5f6g7h8-twitter.elb.amazonaws.com](http://e5f6g7h8-twitter.elb.amazonaws.com/) (DIFFERENT!)
 > ```
 > 
 > ---
@@ -1964,7 +1830,7 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 >     - `proxy_buffers 8 16k`
 >     - Multiple replicas
 > 3. **Load test the complete infrastructure stack** including reverse proxies
-> 4. **Have rollback plan** that doesn't require DNS changes
+> 4. **Have rollback plan** that doesn’t require DNS changes
 > 5. **Dry-run all emergency procedures** before live test
 > 
 > **Final impact:**
@@ -1980,23 +1846,23 @@ In this phase, we serve read-only requests from tens of GBs of processed data. R
 - Would your design work as well if the quantity of data was 10 times larger? What about 100x? Why or why not? (Assume you get a proportional amount of machines.)
 
 > Probably for the normalized ones? To answer the question, my answer is yes for the normalized ones and no for the denormalized solution.
->
+> 
+> 
 > Since there are more sophisticated frameworks like Airflow that can automate the process of ETL, it should just increase the database incrementally, and partitioning the databases to separate ones will help (basically still using space to trade off time).
->
+> 
 > HOWEVER, for the denormalized one which just focused on these tasks:
->
+> 
 > 1. The database will lose data from non-existing users in contacts but who still have their accounts (denormalization problem—foreign key relationships are lost).
-> 2. The size of the denormalized tables grows exponentially because we're duplicating data across multiple rows. At 10x scale, storage costs become prohibitive, and at 100x scale, the denormalized tables become unmanageable.
+> 2. The size of the denormalized tables grows exponentially because we’re duplicating data across multiple rows. At 10x scale, storage costs become prohibitive, and at 100x scale, the denormalized tables become unmanageable.
 > 3. Write amplification becomes a major bottleneck—any single update to a user or tweet would require updating potentially thousands of denormalized rows, making the system extremely slow for writes and causing lock contention that would degrade read performance as well.
-
 - Would your design work if your web service also implemented insert/update (PUT) requests? Why or why not?
 
-> No, the current denormalized database solution won't work. Every time one updates the description or the hashtags (there is a user-aggregated hashtag in the table), the whole table will be changing to ensure data integrity, which will cause huge issues in CPU utilization. Since mostly the insertion and alteration will impose a mutex lock, the server will be down during that time, or data will be outdated. The denormalized design optimizes for read performance at the cost of write performance, making it fundamentally unsuitable for a system with frequent updates.
-
+> No, the current denormalized database solution won’t work. Every time one updates the description or the hashtags (there is a user-aggregated hashtag in the table), the whole table will be changing to ensure data integrity, which will cause huge issues in CPU utilization. Since mostly the insertion and alteration will impose a mutex lock, the server will be down during that time, or data will be outdated. The denormalized design optimizes for read performance at the cost of write performance, making it fundamentally unsuitable for a system with frequent updates.
+> 
 - What kind of changes in your schema design or system architecture would help you serve insert/update requests? Are there any new optimizations that you can think of that you can leverage in this case?
 
 > I would switch back to a normalized form. Specifically:
->
+> 
 > 1. **Use normalized tables** but not using foreign keys to maintain data integrity and avoid redundancy. This ensures that updates only touch a single row rather than propagating across thousands of denormalized records.
 > 2. **Database sharding** by user ID or geographic region to distribute the write load across multiple database instances, preventing any single database from becoming a bottleneck.
 
@@ -2004,50 +1870,56 @@ In this phase, we serve read-only requests from tens of GBs of processed data. R
 
 - How did you set up your local development environment? Did you install the databases locally on your machines to experiment? Did you test all your programs before running them on your Kubernetes cluster on the cloud?
 
-> I used MySQL with Docker using a Makefile to automate the building, deployment, pushing, and further restoring from deleting the containers. It became incredibly easy to maintain all the containers since you can basically use `docker stats` to monitor the resources for each container.
->
+> I used MySQL with Docker using a Makefile to automate the building, deployment, pushing, and further restoring from deleting the containers. It became incredibly easy to maintain all the containers since you can basically use docker stats to monitor the resources for each container.
+> 
+> 
 > No, I utilized the Docker image `mysql:8.0` instead of just using the local environment. First, this streamlined the deployment process to Kubernetes. Second, it limited the time for deleting and restoring data (I had another project using MySQL as well).
->
+> 
 > Yes, we basically used end-to-end tests instead of developing our own dataset, because doing it on our own was so painful. Since there is an API on `https://reference.sailplatform.org/mini/twitter`, I set up an action with GitHub Actions to CI/CD with byte-level comparison against the answer API. But things could still happen—even using this tricky way, errors came out when I used the autograder. I found out the error was caused by missing edge cases in handling certain queries.
-
+> 
 - Did you attempt to generate a load to test your system on your own? If so, how? And why? (Optional)
 
 > Yes, we did. We utilized the timing method with logs (start - end) to test the benchmark: user ID 27260086 (Justin Bieber), which has 40k returns and exaggerates time inefficiency the most. As we went into the code, we were able to find out it was the queries that were inefficient.
->
+> 
+> 
 > Also, we utilized a loop request in Python to test how quickly our API processes one loop by using the correctness test from feedback on the SAIL platform (thanks, TAs) to find out if p99 and p90 latencies were as expected. Once it was great, we just submitted it with one machine and tested the throughput.
-
+> 
 - Describe an alternative design to your system that you wish you had time to try.
 
-> Yes, this is a great question. I would first utilize Docker to use limited resources during development. Before, I was focusing on the latencies of databases—thinking that using better indexing and using the web service for filtering would help—but it wasn't the case. On the cloud, your code efficiency matters just as much as the hardware condition. With worse hardware, you should optimize the payload instead of increasing the burden with more calculations, even if they are simple. But as soon as I found that denormalization would be the best way to solve the problem, I used denormalization to precompute and store aggregated results, which dramatically reduced query complexity and improved response times.
-
+> Yes, this is a great question. I would first utilize Docker to use limited resources during development. Before, I was focusing on the latencies of databases—thinking that using better indexing and using the web service for filtering would help—but it wasn’t the case. On the cloud, your code efficiency matters just as much as the hardware condition. With worse hardware, you should optimize the payload instead of increasing the burden with more calculations, even if they are simple. But as soon as I found that denormalization would be the best way to solve the problem, I used denormalization to precompute and store aggregated results, which dramatically reduced query complexity and improved response times.
+> 
 - What were the toughest roadblocks that your team faced in Phase 2?
 
-> It was the uncertainty of optimization, because I had no experience in optimization in databases beyond just indexing and partitioning—those administrative stuffs. The monitoring and estimating of database performance needs a deeper understanding of database queries, like whether the filtering occupies a lot of resources, even when you don't use any commonly known expensive operations like JOIN.
->
+> It was the uncertainty of optimization, because I had no experience in optimization in databases beyond just indexing and partitioning—those administrative stuffs. The monitoring and estimating of database performance needs a deeper understanding of database queries, like whether the filtering occupies a lot of resources, even when you don’t use any commonly known expensive operations like JOIN.
+> 
+> 
 > Also for deployment, we should have gone ahead of time instead of delaying it to the last minute, which resulted in a severe failure.
-
+> 
 - Did you do something unique (any cool optimization/trick/hack) that you would like to share?
 
-> 1. Basically, every time you develop a query, it is more efficient to run it with raw SQL instead of blackboxed ORMs.
-> 2. After writing each query, you should use `EXPLAIN` to check which index it is using. During optimization, although I created indexes that aligned with the query, they still weren't automatically chosen (MySQL likes the primary key). After using `EXPLAIN` to investigate, I was able to learn the inefficiencies and used `FORCE INDEX` to force the index.
-> 3. The throughput isn't RPS, so you basically SHOULD always use the autograder for testing the code instead of using payload generators (frameworks) to test on your own.
-> 4. During database queries, one could use a larger disk (a better image doesn't necessarily help) to increase the IOPS, and then copy the database to the target smaller gp2 disk.
-> 5. Use CPU benchmarking to reflect your hardware to the target VM type you're using. It helps to mimic a relatively true environment (I still don't know an easier way of simulating disk performance).
-> 6. I do like end-to-end tests, as they much more closely mimic the true production environment. But developing one end-to-end test takes way more time. For the blockchain project, it took me 7 hours to develop all the cases that only had errors in one scenario (which won't be prechecked by other checkers), but we had 95% correctness in the first place, which accelerated the workflow greatly.
+> Basically, every time you develop a query, it is more efficient to run it with raw SQL instead of blackboxed ORMs.After writing each query, you should use EXPLAIN to check which index it is using. During optimization, although I created indexes that aligned with the query, they still weren’t automatically chosen (MySQL likes the primary key). After using EXPLAIN to investigate, I was able to learn the inefficiencies and used FORCE INDEX to force the index.The throughput isn’t RPS, so you basically SHOULD always use the autograder for testing the code instead of using payload generators (frameworks) to test on your own.During database queries, one could use a larger disk (a better image doesn’t necessarily help) to increase the IOPS, and then copy the database to the target smaller gp2 disk.Use CPU benchmarking to reflect your hardware to the target VM type you’re using. It helps to mimic a relatively true environment (I still don’t know an easier way of simulating disk performance).I do like end-to-end tests, as they much more closely mimic the true production environment. But developing one end-to-end test takes way more time. For the blockchain project, it took me 7 hours to develop all the cases that only had errors in one scenario (which won’t be prechecked by other checkers), but we had 95% correctness in the first place, which accelerated the workflow greatly.
+> 
 
 ## **Question 10: Spark and ETL Process**
 
 - Did the concepts and tasks from Project 3 (Spark project) assist you in your ETL process for the Team Project? If so, in what ways did they contribute to your understanding or implementation? How did the Spark tools or techniques help, if at all, in optimizing or managing the ETL pipeline? Would you approach the ETL process differently without Spark?
 
 > Yes, Project 3 taught us the Scala API which is way quicker than PySpark and easy to integrate into GCP Dataproc (which uses a panel instead of SSH into the master node to submit the JAR).
->
-> Especially the checkpointing maintained the stability of the code, which limited crashes and avoided going all the way back through the lineage. However, there is one caveat that checkpointing is way more expensive on GCP than AWS, I believe, which needs sufficient storage and frequent retrieval. This cost me $15 for two runs (I don't remember the exact number of runs—the cost includes the retrieval of the 1TB original dataset).
->
-> I wouldn't come up with another solution without using Spark. My philosophy mainly focuses on trading space for time, so the cumulative work mainly happens in the ETL stage. Without Spark, processing would consume excessive memory and time, making it impractical to handle large-scale data transformations efficiently. Spark's distributed computing framework was essential for parallelizing operations across the cluster, which significantly reduced processing time and enabled us to handle the massive dataset. The ability to cache intermediate results and leverage Spark's lazy evaluation also optimized our pipeline by minimizing redundant computations. Overall, Spark was indispensable for building a scalable and performant ETL process.
+> 
+> 
+> Especially the checkpointing maintained the stability of the code, which limited crashes and avoided going all the way back through the lineage. However, there is one caveat that checkpointing is way more expensive on GCP than AWS, I believe, which needs sufficient storage and frequent retrieval. This cost me $15 for two runs (I don’t remember the exact number of runs—the cost includes the retrieval of the 1TB original dataset).
+> 
+> I wouldn’t come up with another solution without using Spark. My philosophy mainly focuses on trading space for time, so the cumulative work mainly happens in the ETL stage. Without Spark, processing would consume excessive memory and time, making it impractical to handle large-scale data transformations efficiently. Spark’s distributed computing framework was essential for parallelizing operations across the cluster, which significantly reduced processing time and enabled us to handle the massive dataset. The ability to cache intermediate results and leverage Spark’s lazy evaluation also optimized our pipeline by minimizing redundant computations. Overall, Spark was indispensable for building a scalable and performant ETL process.
+> 
 
 ## **Question 11: Contribution**
 
 - In the Phase 1 Final reports, we asked about how you divided the exploration, evaluation, design, development, testing, deployment, etc. components of your system and how you partitioned the work. Were there any changes in responsibilities in Phase 2? Please show us the changes you have made and each member’s responsibilities.
+
+> We didn’t make big change. William and Shihua are responsible for twitter services(ETL pipelining and service) and Yara is responsible for deployment.
+> 
 - Please show Github stats to reflect the contribution of each team member. Specifically, include screenshots for each of the links below.
-https://github.com/CloudComputingTeamProject/<repo>/graphs/contributors
-https://github.com/CloudComputingTeamProject/<repo>/network
+https://github.com/CloudComputingTeamProject/
+    
+    /graphs/contributors
+    https://github.com/CloudComputingTeamProject//network
