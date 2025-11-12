@@ -1825,17 +1825,16 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 
 > **Critical Issue: Nginx Reverse Proxy Bottleneck + DNS Change Problem**
 > 
-> 
 > **What we did:**
 > We consolidated all 3 microservices (Blockchain, QR, Twitter) behind a **single Nginx reverse proxy** for simplified routing.
 > 
 > ```yaml
 > server {
->     listen 80;
+>  listen 80;
 >     location /blockchain { proxy_pass http://blockchain-service:8080; }
 >     location /qr { proxy_pass http://qr-service:8081; }
 >     location / { proxy_pass http://twitter-service:8082; }
-> }
+>    }
 > ```
 > 
 > **The problem:**
@@ -1874,6 +1873,7 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 > **CRITICAL MISTAKE: This changed all DNS endpoints!**
 > 
 > **DNS change problem:**
+> 
 > ```
 > Old endpoint (Nginx):
 > http://a1b2c3d4-nginx.us-east-1.elb.amazonaws.com
@@ -1965,20 +1965,72 @@ Phase 2 is evaluated differently than how we evaluated Phase 1. In Phase 2, you 
 In this phase, we serve read-only requests from tens of GBs of processed data. Remember this is just an infinitesimal slice of all the user-generated content on Twitter. Can your servers provide the same quality of service when the amount of data grows? What if we realistically allow updates to tweets? Here are a few good questions to think about after successfully finishing this phase.
 
 - Would your design work as well if the quantity of data was 10 times larger? What about 100x? Why or why not? (Assume you get a proportional amount of machines.)
+
+> Probably for the normalized ones? To answer the question, my answer is yes for the normalized ones and no for the denormalized solution.
+>
+> Since there are more sophisticated frameworks like Airflow that can automate the process of ETL, it should just increase the database incrementally, and partitioning the databases to separate ones will help (basically still using space to trade off time).
+>
+> HOWEVER, for the denormalized one which just focused on these tasks:
+>
+> 1. The database will lose data from non-existing users in contacts but who still have their accounts (denormalization problem—foreign key relationships are lost).
+> 2. The size of the denormalized tables grows exponentially because we're duplicating data across multiple rows. At 10x scale, storage costs become prohibitive, and at 100x scale, the denormalized tables become unmanageable.
+> 3. Write amplification becomes a major bottleneck—any single update to a user or tweet would require updating potentially thousands of denormalized rows, making the system extremely slow for writes and causing lock contention that would degrade read performance as well.
+
 - Would your design work if your web service also implemented insert/update (PUT) requests? Why or why not?
+
+> No, the current denormalized database solution won't work. Every time one updates the description or the hashtags (there is a user-aggregated hashtag in the table), the whole table will be changing to ensure data integrity, which will cause huge issues in CPU utilization. Since mostly the insertion and alteration will impose a mutex lock, the server will be down during that time, or data will be outdated. The denormalized design optimizes for read performance at the cost of write performance, making it fundamentally unsuitable for a system with frequent updates.
+
 - What kind of changes in your schema design or system architecture would help you serve insert/update requests? Are there any new optimizations that you can think of that you can leverage in this case?
+
+> I would switch back to a normalized form. Specifically:
+>
+> 1. **Use normalized tables** but not using foreign keys to maintain data integrity and avoid redundancy. This ensures that updates only touch a single row rather than propagating across thousands of denormalized records.
+> 2. **Database sharding** by user ID or geographic region to distribute the write load across multiple database instances, preventing any single database from becoming a bottleneck.
 
 ## **Question 9: Postmortem**
 
 - How did you set up your local development environment? Did you install the databases locally on your machines to experiment? Did you test all your programs before running them on your Kubernetes cluster on the cloud?
+
+> I used MySQL with Docker using a Makefile to automate the building, deployment, pushing, and further restoring from deleting the containers. It became incredibly easy to maintain all the containers since you can basically use `docker stats` to monitor the resources for each container.
+>
+> No, I utilized the Docker image `mysql:8.0` instead of just using the local environment. First, this streamlined the deployment process to Kubernetes. Second, it limited the time for deleting and restoring data (I had another project using MySQL as well).
+>
+> Yes, we basically used end-to-end tests instead of developing our own dataset, because doing it on our own was so painful. Since there is an API on `https://reference.sailplatform.org/mini/twitter`, I set up an action with GitHub Actions to CI/CD with byte-level comparison against the answer API. But things could still happen—even using this tricky way, errors came out when I used the autograder. I found out the error was caused by missing edge cases in handling certain queries.
+
 - Did you attempt to generate a load to test your system on your own? If so, how? And why? (Optional)
+
+> Yes, we did. We utilized the timing method with logs (start - end) to test the benchmark: user ID 27260086 (Justin Bieber), which has 40k returns and exaggerates time inefficiency the most. As we went into the code, we were able to find out it was the queries that were inefficient.
+>
+> Also, we utilized a loop request in Python to test how quickly our API processes one loop by using the correctness test from feedback on the SAIL platform (thanks, TAs) to find out if p99 and p90 latencies were as expected. Once it was great, we just submitted it with one machine and tested the throughput.
+
 - Describe an alternative design to your system that you wish you had time to try.
+
+> Yes, this is a great question. I would first utilize Docker to use limited resources during development. Before, I was focusing on the latencies of databases—thinking that using better indexing and using the web service for filtering would help—but it wasn't the case. On the cloud, your code efficiency matters just as much as the hardware condition. With worse hardware, you should optimize the payload instead of increasing the burden with more calculations, even if they are simple. But as soon as I found that denormalization would be the best way to solve the problem, I used denormalization to precompute and store aggregated results, which dramatically reduced query complexity and improved response times.
+
 - What were the toughest roadblocks that your team faced in Phase 2?
+
+> It was the uncertainty of optimization, because I had no experience in optimization in databases beyond just indexing and partitioning—those administrative stuffs. The monitoring and estimating of database performance needs a deeper understanding of database queries, like whether the filtering occupies a lot of resources, even when you don't use any commonly known expensive operations like JOIN.
+>
+> Also for deployment, we should have gone ahead of time instead of delaying it to the last minute, which resulted in a severe failure.
+
 - Did you do something unique (any cool optimization/trick/hack) that you would like to share?
+
+> 1. Basically, every time you develop a query, it is more efficient to run it with raw SQL instead of blackboxed ORMs.
+> 2. After writing each query, you should use `EXPLAIN` to check which index it is using. During optimization, although I created indexes that aligned with the query, they still weren't automatically chosen (MySQL likes the primary key). After using `EXPLAIN` to investigate, I was able to learn the inefficiencies and used `FORCE INDEX` to force the index.
+> 3. The throughput isn't RPS, so you basically SHOULD always use the autograder for testing the code instead of using payload generators (frameworks) to test on your own.
+> 4. During database queries, one could use a larger disk (a better image doesn't necessarily help) to increase the IOPS, and then copy the database to the target smaller gp2 disk.
+> 5. Use CPU benchmarking to reflect your hardware to the target VM type you're using. It helps to mimic a relatively true environment (I still don't know an easier way of simulating disk performance).
+> 6. I do like end-to-end tests, as they much more closely mimic the true production environment. But developing one end-to-end test takes way more time. For the blockchain project, it took me 7 hours to develop all the cases that only had errors in one scenario (which won't be prechecked by other checkers), but we had 95% correctness in the first place, which accelerated the workflow greatly.
 
 ## **Question 10: Spark and ETL Process**
 
 - Did the concepts and tasks from Project 3 (Spark project) assist you in your ETL process for the Team Project? If so, in what ways did they contribute to your understanding or implementation? How did the Spark tools or techniques help, if at all, in optimizing or managing the ETL pipeline? Would you approach the ETL process differently without Spark?
+
+> Yes, Project 3 taught us the Scala API which is way quicker than PySpark and easy to integrate into GCP Dataproc (which uses a panel instead of SSH into the master node to submit the JAR).
+>
+> Especially the checkpointing maintained the stability of the code, which limited crashes and avoided going all the way back through the lineage. However, there is one caveat that checkpointing is way more expensive on GCP than AWS, I believe, which needs sufficient storage and frequent retrieval. This cost me $15 for two runs (I don't remember the exact number of runs—the cost includes the retrieval of the 1TB original dataset).
+>
+> I wouldn't come up with another solution without using Spark. My philosophy mainly focuses on trading space for time, so the cumulative work mainly happens in the ETL stage. Without Spark, processing would consume excessive memory and time, making it impractical to handle large-scale data transformations efficiently. Spark's distributed computing framework was essential for parallelizing operations across the cluster, which significantly reduced processing time and enabled us to handle the massive dataset. The ability to cache intermediate results and leverage Spark's lazy evaluation also optimized our pipeline by minimizing redundant computations. Overall, Spark was indispensable for building a scalable and performant ETL process.
 
 ## **Question 11: Contribution**
 
