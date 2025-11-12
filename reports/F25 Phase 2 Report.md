@@ -1606,6 +1606,19 @@ We know it takes dozens or hundreds of iterations to build a satisfactory system
 > 
 - Provide a link to your GitHub Actions pipeline page and attach a screenshot showing the workflow and test results.
 Example URL: https://github.com/CloudComputingTeamProject/<repo>/actions/runs/<id>
+
+> 1. [https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/blockchain.yaml](https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/blockchain.yaml)
+>
+>    ![Blockchain Github Workflow](img/phase2/CleanShot 2025-11-11 at 19.22.01@2x.png)
+>
+> 2. [https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/qrcode.yaml](https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/qrcode.yaml)
+>
+>    ![Qrcode Github Workflow](img/phase2/CleanShot 2025-11-11 at 19.23.09@2x.png)
+>
+> 3. [https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/twitter.yaml](https://github.com/CloudComputingTeamProject/NoodleHead-F25/actions/workflows/twitter.yaml)
+>
+>    ![Twitter Github Workflow](img/phase2/CleanShot 2025-11-11 at 19.24.45@2x.png)
+
 - [Optional] Do you think GitHub Actions was helpful in your development process? Why or why not? Did you make any modifications or improvements to the GitHub Actions template we provided? If so, what were they?
 
 > Yes, it saved significant time:
