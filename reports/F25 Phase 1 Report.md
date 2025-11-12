@@ -307,7 +307,7 @@ As the number of replicas increases, does the RPS grow accordingly? Please show 
 > The key insight is that **vertical resource limits cannot be overcome by horizontal pod scaling alone**—we need multiple physical nodes to achieve linear scaling.
 >
 
-![image.png](imgfinal/image.png)
+![image.png](img/phase1/image.png)
 
 - Provision a cluster with as many worker nodes as possible while staying under the \$0.72/hr submission budget. Deploy your Blockchain Service using a Kubernetes deployment with only one replica and provision a Network Load Balancer by using Kubernetes service resource. Make a 120-second submission to the Sail() Platform and record the RPS. Add one replica to your deployment at a time, wait until the target group shows the new replica as healthy, make another submission to the Sail() Platform, and record the RPS. Repeat this process until your number of replicas reaches your number of worker nodes.
 As the number of replicas increases, does the RPS grow accordingly? Please show the graph with the data points you just collected and write down a possible explanation.
@@ -324,11 +324,11 @@ As the number of replicas increases, does the RPS grow accordingly? Please show 
 > However, we may observe slight sublinear scaling due to network overhead from the load balancer distributing traffic across more endpoints, or if the load balancer itself becomes a bottleneck. The NLB should handle this better than ALB due to its Layer 4 operation and higher throughput capacity.
 >
 
-![image.png](imgfinal/image%201.png)
+![image.png](img/phase1/image%201.png)
 
-![image.png](imgfinal/image%202.png)
+![image.png](img/phase1/image%202.png)
 
-![image.png](imgfinal/image%203.png)
+![image.png](img/phase1/image%203.png)
 
 - How do you check which pod is running on which worker node? Give a specific command. How would you ensure that the workload is distributed evenly across your cluster?
 
@@ -713,7 +713,7 @@ xychart-beta
 - Before you run your Spark tasks in a cluster, it would be a good idea to apply some tests. You may test the filter rules or the entire process against a small dataset. You may test against the mini dataset or design your own dataset that contains interesting edge cases. **Please include a screenshot of the ETL test coverage report here.** (We don’t have a strict coverage percentage you need to reach, but we want to see your efforts in ETL testing.)
   Note: Don’t forget to put your code for ETL testing under the **ETL** folder in your team’s GitHub repo **master** branch.
 
-![Scala Test Snapshot](./img/scala-etl-test.png)
+![Scala Test Snapshot](./img/phase1/scala-etl-test.png)
 
 > 1. filterMalformedTweets Test validates the filtering logic that removes tweets with null values in critical fields including id, id_str, user.id, user.id_str, and created_at. The test ensures data quality by validating that only complete, well-formed tweets pass through the ETL pipeline.
 > 2. normalizeTweets Test examines the transformation that creates standardized columns (tweet_id, user_id, timestamp) from the raw tweet structure. The test validates that nested fields are correctly extracted and timestamps are properly parsed according to Twitter's date format.
@@ -2123,11 +2123,11 @@ Allow fast-track merging for trivial changes (documentation, minor formatting) t
 - Please show Github stats to reflect the contribution of each team member. Specifically, include screenshots for each of the links below.
 1. https://github.com/CloudComputingTeamProject/NoodleHead-F25/graphs/contributors
 
-![CleanShot 2025-10-28 at 23.50.59@2x](./img/CleanShot%202025-10-28%20at%2023.50.59@2x.png)
+![CleanShot 2025-10-28 at 23.50.59@2x](./img/phase1/CleanShot%202025-10-28%20at%2023.50.59@2x.png)
 
 1. https://github.com/CloudComputingTeamProject/NoodleHead-F25/network
 
-![CleanShot 2025-10-28 at 23.50.47@2x](./img/CleanShot%202025-10-28%20at%2023.50.47@2x.png)
+![CleanShot 2025-10-28 at 23.50.47@2x](./img/phase1/CleanShot%202025-10-28%20at%2023.50.47@2x.png)
 
 # Task 7: Bonus
 

@@ -181,7 +181,7 @@ During the implementation of the team project, you have the chance to explore di
 
     (a) preliminary plan for the ETL process: We plan to use Spark on GCP Compute Engine to first extract raw tweets, then filter for valid tweets, and finally transform them into three normalized tables representing the relational schema. These transformed datasets will then be loaded into a MySQL database, which serves as the backend for the web service API.
 
-    ![etl-mysql-design](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/etl-mysql-design.png)
+    ![etl-mysql-design](img/phase1/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/etl-mysql-design.png)
 
     (b) Way to ensure the correctness of the ETL result: We plan to validate the ETL correctness by processing a smaller representative dataset (<=60GB) in-memory using Python on a normal PC, then comparing these results results against the Spark ETL output to verify consistency.
 
@@ -282,7 +282,7 @@ During the implementation of the team project, you have the chance to explore di
 
     Our architecture follows a microservices pattern deployed on Kubernetes, with clear separation between ETL pipeline, web services, and data storage layers:
 
-    ![end-to-end-design](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/end-to-end-design.png)
+    ![end-to-end-design](img/phase1/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/end-to-end-design.png)
 
     **Kubernetes Cluster Resource Distribution**
 
@@ -347,7 +347,7 @@ During the implementation of the team project, you have the chance to explore di
 
     **Scaling Strategy**
 
-    ![scaling-strategy](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/scaling-strategy.png)
+    ![scaling-strategy](img/phase1/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/scaling-strategy.png)
 
     **Resource Allocation Justification**
 
@@ -473,7 +473,7 @@ During the implementation of the team project, you have the chance to explore di
 
     Roles of Terraform, Kubernetes, and Helm:
 
-    ![helm-k8s-terraform](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/helm-k8s-terraform.png)
+    ![helm-k8s-terraform](img/phase1/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/helm-k8s-terraform.png)
 
 - Reading the Phase 1 report template will provide your team with many hints on how to successfully complete this project and not waste many hours. What hints were useful to your team after reading the report template?
 
@@ -724,7 +724,7 @@ Fill in the form if your team was able to achieve the Blockchain Service target 
 
 If your team was among the first 10 to reach the Blockchain Service checkpoint by 10/05 and thus eligible for the first mover bonus, please provide the following information to allow the teaching staff to verify and grant you the bonus.
 
-![first-mover-class-scoreboard](img/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/first-mover-class-scoreboard.png)
+![first-mover-class-scoreboard](img/phase1/Team%20Project%20Report%20-%20Phase%201%20Blockchain%20Service/first-mover-class-scoreboard.png)
 
 You need to fill the table below to describe the submission that achieved the Blockchain Service checkpoint, label the code that you used for the submission and push to your team's GitHub repository, and provide a screenshot of the complete scoreboard to serve as evidence of your team's ranking. Note that you need to take the screenshot immediately after you achieve the bonus, otherwise making more submissions may overwrite the scoreboard.
 
