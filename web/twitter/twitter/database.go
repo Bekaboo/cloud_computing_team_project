@@ -3,6 +3,7 @@ package twitter
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 
@@ -48,6 +49,17 @@ func CloseDatabase() {
 
 // GetAllContactsForUser retrieves ALL contact tweets for a user in just 2 queries
 func GetAllContactsForUser(userID string) ([]ContactTweet, error) {
+	// Try to get from cache first
+	if redisClient != nil {
+		cachedContacts, found, err := GetCachedContacts(userID)
+		if err != nil {
+			log.Printf("Cache read error for user %s: %v", userID, err)
+		} else if found {
+			return cachedContacts, nil
+		}
+	}
+
+	// Cache miss
 	contacts := make([]ContactTweet, 0, 200)
 
 	// Query 1: Get all contacts where user is the sender (from contacts_from)
@@ -72,15 +84,21 @@ func GetAllContactsForUser(userID string) ([]ContactTweet, error) {
 			tweet_hashtags, from_user_screen_name, from_user_description, from_user_hashtags,
 			to_user_screen_name, to_user_description, to_user_hashtags, contact_type
 		FROM contacts_to FORCE INDEX(idx_to_type_timestamp)
-		WHERE to_user = ? AND contact_type IN ('reply', 'retweet')
+		WHERE to_user = ? AND from_user != ? AND contact_type IN ('reply', 'retweet')
 	`
-
-	rows2, err := db.Query(query2, userID)
+	rows2, err := db.Query(query2, userID, userID)
 	if err != nil {
 		return nil, err
 	}
 	scanContactRows(rows2, &contacts)
 	rows2.Close()
+
+	// Store in cache for next time
+	if redisClient != nil {
+		if err := SetCachedContacts(userID, contacts); err != nil {
+			log.Printf("Cache write error for user %s: %v", userID, err)
+		}
+	}
 
 	return contacts, nil
 }
