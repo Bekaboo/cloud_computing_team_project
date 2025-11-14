@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math"
 	"os"
 	"sort"
 	"strconv"
@@ -140,14 +139,9 @@ func HandleTwitterRequest(ctx *fasthttp.RequestCtx) {
 
 	// Sort results by score (DESC), then by user ID (DESC) for ties
 	sort.Slice(results, func(i, j int) bool {
-		// Round scores to 5 decimal places for comparison
-		scoreI := math.Round(results[i].Score*100000) / 100000
-		scoreJ := math.Round(results[j].Score*100000) / 100000
-
-		if scoreI != scoreJ {
-			return scoreI > scoreJ
+		if results[i].Score != results[j].Score {
+			return results[i].Score > results[j].Score
 		}
-
 		userIDi, _ := strconv.ParseInt(results[i].UserID, 10, 64)
 		userIDj, _ := strconv.ParseInt(results[j].UserID, 10, 64)
 		return userIDi > userIDj
