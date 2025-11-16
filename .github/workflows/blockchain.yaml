@@ -1,0 +1,137 @@
+# Requires Secrets:
+#   AWS_ROLE_NAME - IAM Role name to assume for pushing to ECR
+
+name: Blockchain Service Build, Test & Push to ECR
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "web/blockchain/**"
+      - "go.mod"
+      - ".github/workflows/blockchain.yaml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "web/blockchain/**"
+      - "go.mod"
+      - ".github/workflows/blockchain.yaml"
+
+env:
+  AWS_REGION: us-east-1
+  ROLE_TO_ASSUME: "arn:aws:iam::549291472022:role/${{ secrets.AWS_ROLE_NAME }}"
+
+permissions:
+  id-token: write # Need ID token write permission to use AWS OIDC
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest # Changed from ubuntu-24.04-arm to ubuntu-latest for compatibility
+    timeout-minutes: 3
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.1"
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f web/blockchain/Dockerfile \
+            -t blockchain:test \
+            .
+
+      - name: Start blockchain service container
+        run: |
+          docker run -d \
+            --name blockchain-test \
+            -p 8080:8080 \
+            -e TEAM_NAME="NoodleHead" \
+            -e TEAM_ACCOUNT_ID="549291472022" \
+            -e RSA_N="1561906343821" \
+            -e RSA_E="1097844002039" \
+            -e RSA_D="343710770439" \
+            blockchain:test
+
+          echo "Waiting for blockchain service to be ready..."
+          for i in {1..30}; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/blockchain)
+            if [ "$status" -eq 200 ]; then
+              echo "Service is ready!"
+              break
+            fi
+            if [ $i -eq 30 ]; then
+              echo "Service failed to start (status=$status)"
+              docker logs blockchain-test
+              exit 1
+            fi
+            sleep 2
+          done
+
+      - name: Run unit tests
+        run: |
+          cd web/blockchain/chain
+          go test -v
+
+      - name: Run integration tests
+        run: |
+          go run tools/blockchainE2E/test.go \
+              -server http://localhost:8080 \
+              -testdir tools/blockchainE2E/cases \
+              -v
+
+  push-to-ecr:
+    name: Push to ECR
+    runs-on: ubuntu-latest # Changed from ubuntu-24.04-arm to ubuntu-latest
+    timeout-minutes: 12
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      # Set up QEMU for cross-platform builds (ARM64 on x86)
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      # Set up Docker Buildx for multi-arch builds
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # https://github.com/aws-actions/configure-aws-credentials
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.ROLE_TO_ASSUME }}
+          role-session-name: github-actions-blockchain-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # https://github.com/aws-actions/amazon-ecr-login?tab=readme-ov-file#login-to-amazon-ecr-private-then-build-and-push-a-docker-image
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push multi-arch images
+        env:
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          REPOSITORY: blockchain
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          # Build and push multi-architecture image (AMD64 and ARM64)
+          # This creates a manifest that supports both architectures
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            -f web/blockchain/Dockerfile \
+            -t $REGISTRY/$REPOSITORY:$IMAGE_TAG \
+            -t $REGISTRY/$REPOSITORY:latest \
+            --push \
+            .

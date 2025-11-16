@@ -1,0 +1,54 @@
+replicaCount: 21
+
+image:
+  repository: 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain
+  pullPolicy: Always
+  tag: "latest"
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+  loadBalancerType: "nlb"
+  loadBalancerScheme: "internet-facing"
+  crossZoneLoadBalancing: "true"
+  backendProtocol: "tcp"
+
+ingress:
+  enabled: false
+  className: "alb"
+  path: /blockchain
+  pathType: Prefix
+  scheme: "internet-facing"
+  targetType: "ip"
+  healthcheckPath: "/blockchain?cc=eJyLjgUAARUAuQ=="
+
+resources:
+  limits:
+    cpu: 800m
+    memory: 1536Mi
+  requests:
+    cpu: 500m
+    memory: 1024Mi
+
+nodeSelector:
+  arch: arm64
+
+env:
+  TEAM_NAME: "NoodleHead"
+  TEAM_ACCOUNT_ID: "549291472022"
+  RSA_N: "1561906343821"
+  RSA_E: "1097844002039"
+  RSA_D: "343710770439"
+
+livenessProbe:
+  path: /blockchain?cc=eJyLjgUAARUAuQ==
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 5
+
+readinessProbe:
+  path: /blockchain?cc=eJyLjgUAARUAuQ==
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
