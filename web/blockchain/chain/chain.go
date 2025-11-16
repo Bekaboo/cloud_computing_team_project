@@ -61,7 +61,7 @@ type Block struct {
 type Request struct {
 	Chain     []Block       `json:"chain"`
 	NewTx     []Transaction `json:"new_tx,omitempty"`
-	NewTarget string        `json:"new_target"`
+	NewTarget string        `json:"new_target,omitempty"`
 }
 
 // GetGenesisBlock returns the fake block at index -1 (before the first block)
