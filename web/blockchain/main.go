@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"sync"
 
 	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/blockchain/chain"
 	"github.com/valyala/fasthttp"
@@ -21,6 +22,13 @@ var teamAccountID = os.Getenv("TEAM_ACCOUNT_ID")
 var rsaN = os.Getenv("RSA_N")
 var rsaE = os.Getenv("RSA_E")
 var rsaD = os.Getenv("RSA_D")
+
+// zlib writer pool for reusing zlib.Writer
+var zlibWriterPool = sync.Pool{
+	New: func() interface{} {
+		return zlib.NewWriter(io.Discard)
+	},
+}
 
 // parseHTTPReq parse an HTTP request and return the extracted blockchain request
 func parseHTTPReq(ctx *fasthttp.RequestCtx) (chain.Request, error) {
@@ -112,7 +120,9 @@ func httpBlockChainReqHandler(ctx *fasthttp.RequestCtx) {
 
 	// Write encoded response
 	var buf bytes.Buffer
-	writer := zlib.NewWriter(&buf)
+	writer := zlibWriterPool.Get().(*zlib.Writer)
+	writer.Reset(&buf)
+	defer zlibWriterPool.Put(writer)
 	if _, err := writer.Write(responseJSON); err != nil {
 		panic(fmt.Sprintf("Error writing response: %v", err))
 	}
