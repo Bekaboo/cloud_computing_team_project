@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package proto;
+
+option go_package = "github.com/CloudComputingTeamProject/NoodleHead-F25/web/qrcode/proto";
+
+service AuthService {
+  rpc Auth(AuthRequest) returns (AuthResponse);
+}
+
+message AuthRequest {
+  string team_name = 1;
+  int64 timestamp = 2;
+  string decoded_qrcode = 3;
+}
+
+message AuthResponse {
+  string message = 1;
+  string token = 2;
+}

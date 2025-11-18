@@ -29,7 +29,7 @@ spec:
         - name: TEAM_ACCOUNT_ID
           value: "{{ .Values.teamAwsId }}"
         - name: AUTH_SERVICE_URL
-          value: "http://auth-service:9000" 
+          value: "auth-service:9000"
         resources:
           requests:
             memory: "256Mi"

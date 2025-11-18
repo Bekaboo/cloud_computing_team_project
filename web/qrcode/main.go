@@ -1,22 +1,41 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
+	"context"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
+	pb "github.com/CloudComputingTeamProject/NoodleHead-F25/web/qrcode/proto"
 	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/qrcode/qrcode"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 var teamName = os.Getenv("TEAM_NAME")
 var teamAccountID = os.Getenv("TEAM_ACCOUNT_ID")
 var authServiceURL = os.Getenv("AUTH_SERVICE_URL")
+
+var grpcClient pb.AuthServiceClient
+var grpcConn *grpc.ClientConn
+
+// initGRPCClient initializes the gRPC client connection
+func initGRPCClient() error {
+	var err error
+	grpcConn, err = grpc.NewClient(
+		authServiceURL,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("failed to connect to auth service: %v", err)
+	}
+	grpcClient = pb.NewAuthServiceClient(grpcConn)
+	return nil
+}
 
 // httpQRCodeReqHandler dispatches between encode and decode based on ?type=
 func httpQRCodeReqHandler(w http.ResponseWriter, r *http.Request) {
@@ -76,8 +95,7 @@ func httpQRCodeEncodeReqHandler(w http.ResponseWriter, r *http.Request) {
 
 // httpQRCodeDecodeReqHandler handles 'decode' requests:
 //  1. Decode the qrcode in the request
-//  2. Send decoded data in qrcode to the authentication server for
-//     authentication
+//  2. Send decoded data in qrcode to the authentication server via gRPC
 func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 	// Decode qrcode
 	data := r.URL.Query().Get("data")
@@ -119,93 +137,37 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Send request to authentication server with decoded text for
-	// authentication
-	jsonData, err := json.Marshal(map[string]any{
-		"team_name":      teamName,
-		"timestamp":      timestampInt,
-		"decoded_qrcode": decodedQRCode,
+	// Send request to authentication server via gRPC
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	resp, err := grpcClient.Auth(ctx, &pb.AuthRequest{
+		TeamName:      teamName,
+		Timestamp:     timestampInt,
+		DecodedQrcode: decodedQRCode,
 	})
 	if err != nil {
 		http.Error(
 			w,
-			fmt.Sprintf("Error handling qrcode decode request: %v", err),
+			fmt.Sprintf("Error handling qrcode decode request: gRPC call failed: %v", err),
 			http.StatusInternalServerError,
 		)
 		return
 	}
 
-	resp, err := http.Post(
-		fmt.Sprintf("%s/rest_auth", authServiceURL),
-		"application/json",
-		bytes.NewBuffer(jsonData),
-	)
-	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf("Error handling qrcode decode request: %v", err),
-			http.StatusInternalServerError,
-		)
-		return
-	}
-	defer func() {
-		if e := resp.Body.Close(); e != nil {
-			panic(fmt.Sprintf("Failed to close response body: %v", e))
-		}
-	}()
-
-	if resp.StatusCode != http.StatusOK {
-		http.Error(
-			w,
-			fmt.Sprintf(
-				"Error handling qrcode decode request: auth server returned status %d",
-				resp.StatusCode,
-			),
-			http.StatusInternalServerError,
-		)
-		return
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf(
-				"Error handling qrcode decode request: failed to read response body: %v",
-				err,
-			),
-			http.StatusInternalServerError,
-		)
-		return
-	}
-
-	var result map[string]any
-	if err = json.Unmarshal(body, &result); err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf(
-				"Error handling qrcode decode request: failed to parse response: %v",
-				err,
-			),
-			http.StatusInternalServerError,
-		)
-		return
-	}
-
-	if msg, ok := result["message"].(string); ok && msg != "Success" {
+	if resp.Message != "Success" {
 		http.Error(
 			w,
 			fmt.Sprintf(
 				"Error handling qrcode decode request: authentication rejected: %s",
-				msg,
+				resp.Message,
 			),
 			http.StatusInternalServerError,
 		)
 		return
 	}
 
-	token, ok := result["token"].(string)
-	if !ok {
+	if resp.Token == "" {
 		http.Error(
 			w,
 			"Error handling qrcode decode request: token not found in response",
@@ -214,7 +176,7 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, err = fmt.Fprintf(w, "%s,%s\n%s", teamName, teamAccountID, token)
+	_, err = fmt.Fprintf(w, "%s,%s\n%s", teamName, teamAccountID, resp.Token)
 	if err != nil {
 		http.Error(
 			w,
@@ -230,6 +192,13 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	port := flag.Int("port", 8080, "Port to listen on")
+	flag.Parse()
+
+	// Initialize gRPC client
+	if err := initGRPCClient(); err != nil {
+		log.Fatalf("Failed to initialize gRPC client: %v", err)
+	}
+	defer grpcConn.Close()
 
 	http.HandleFunc("/qrcode", httpQRCodeReqHandler)
 

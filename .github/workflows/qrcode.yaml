@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - master
+      - feat/qrcode-server
     paths:
       - "web/qrcode/**"
       - "go.mod"
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - master
+      - feat/qrcode-server
     paths:
       - "web/qrcode/**"
       - "go.mod"
@@ -41,10 +43,74 @@ jobs:
         with:
           go-version: "1.25.1"
 
+      - name: Build Docker image
+        run: |
+          docker build \
+            -f web/qrcode/Dockerfile \
+            -t qrcode:test \
+            .
+
+      - name: Pull auth service image
+        run: docker pull public.ecr.aws/cc619/cmucc-teamproject-auth-grpc:amd64
+
+      - name: Create network
+        run: docker network create qrcode-test-network
+
+      - name: Start auth service container
+        run: |
+          docker run -d \
+            --name auth-service \
+            --network qrcode-test-network \
+            public.ecr.aws/cc619/cmucc-teamproject-auth-grpc:amd64
+
+      - name: Start qrcode service container
+        run: |
+          docker run -d \
+            --name qrcode-test \
+            --network qrcode-test-network \
+            -p 8080:8080 \
+            -e TEAM_NAME="NoodleHead" \
+            -e TEAM_ACCOUNT_ID="549291472022" \
+            -e AUTH_SERVICE_URL="auth-service:9000" \
+            qrcode:test
+
+          sleep 10 # Wait for the service to be ready
+
       - name: Run unit tests
         run: |
           cd web/qrcode/qrcode
           go test -v
+
+      - name: Run integration tests
+        run: |
+          echo "Testing decode endpoint..."
+          response=$(curl -s "http://localhost:8080/qrcode?type=decode&data=0x663cbc630x98f78b370xbef2db180xddd114aa0x54a0e1d70xe9a244870x1659c7170x89506acf0x4dc10b180xefdf26e0xe8e005e10x86a4fda90x15ee1b320xa0ee170e0xe461c3740x928e7f340x98698d070x239af4b60x627807440xfd89c1300x422764790xcd1ac7250xf4364a650x48eeb1570xa7946ab10x665176370x81a511290xceaf2a070xd3fdb0060xebf8889f0x9f7c49160x69e8175b&timestamp=1706567290739")
+          result=$(echo "$response" | sed -n '2p')
+          expected="5af0bb2a0195aab9ec5646b18e1deb144b7ed2803dd4c5b9b84007aa70041f05"
+          if [ "$result" != "$expected" ]; then
+            echo "Decode test failed. Expected: $expected, Got: $result"
+            docker logs qrcode-test
+            exit 1
+          fi
+          echo "Decode test passed"
+
+          echo "Testing encode endpoint..."
+          response=$(curl -s "http://localhost:8080/qrcode?type=encode&data=NoodleHead")
+          result=$(echo "$response" | sed -n '2p')
+          expected="0x66c92b820x9bc76d830x120a7fa50x51c111870x3a5f3ca50x8be36eb30xe58a2280xfc8e98780x333f50d60x268708100x54d22d0f0xece782e0x420f75df0xff13aa"
+          if [ "$result" != "$expected" ]; then
+            echo "Encode test failed. Expected: $expected, Got: $result"
+            docker logs qrcode-test
+            exit 1
+          fi
+          echo "Encode test passed"
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker stop qrcode-test auth-service || true
+          docker rm qrcode-test auth-service || true
+          docker network rm qrcode-test-network || true
 
   push-to-ecr:
     name: Push to ECR
