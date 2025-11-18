@@ -25,12 +25,12 @@ def compare_urls(params, reference_url, test_url):
     lines_a = content_a.strip().split("\n")
     lines_b = content_b.strip().split("\n")
 
-    # Skip first line (team info), compare data records only
-    records_a = set(line.strip() for line in lines_a[1:] if line.strip())
-    records_b = set(line.strip() for line in lines_b[1:] if line.strip())
+    # Skip first line (team info)
+    data_lines_a = [line.strip() for line in lines_a[1:] if line.strip()]
+    data_lines_b = [line.strip() for line in lines_b[1:] if line.strip()]
 
-    return records_a == records_b and len(lines_a) == len(lines_b)
-
+    # Must match exactly: same content in same order
+    return data_lines_a == data_lines_b
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="CICD Autograder")
