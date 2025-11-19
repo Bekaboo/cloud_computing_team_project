@@ -42,7 +42,7 @@ variable "instance_class" {
 variable "allocated_storage" {
   description = "Allocated storage in GB"
   type        = number
-  default     = 60
+  default     = 160
 }
 
 variable "storage_type" {
@@ -67,4 +67,10 @@ variable "key_name" {
   description = "Name of the SSH key pair"
   type        = string
   default     = "noodlehead-phase1"
+}
+
+variable "snapshot_identifier" {
+  description = "RDS snapshot identifier to restore from"
+  type        = string
+  default     = "twitter-denormalized-uncompressed"
 }

@@ -105,7 +105,10 @@ resource "aws_db_instance" "twitter_denormalized" {
   storage_type      = var.storage_type
   storage_encrypted = true
 
-  db_name  = "twitter"
+  # restore from snapshot
+  snapshot_identifier = var.snapshot_identifier
+
+  # db_name  = "twitter"
   username = var.db_username
   password = var.db_password
 
