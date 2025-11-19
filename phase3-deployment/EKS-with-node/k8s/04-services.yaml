@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: blockchain
+  namespace: twitter-services
+spec:
+  type: ClusterIP
+  selector:
+    app: blockchain 
+  ports:
+  - port: 80 
+    targetPort: 8080 
+    protocol: TCP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qrcode
+  namespace: twitter-services
+spec:
+  type: ClusterIP
+  selector:
+    app: qrcode
+  ports:
+  - port: 80 
+    targetPort: 8080
+    protocol: TCP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: twitter
+  namespace: twitter-services
+spec:
+  type: ClusterIP
+  selector:
+    app: twitter
+  ports:
+  - port: 80        
+    targetPort: 8080
+    protocol: TCP

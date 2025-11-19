@@ -1,0 +1,41 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: twitter-phase3-cluster
+  region: us-east-1
+  version: "1.28"
+  tags:
+    Project: twitter-phase-3
+
+availabilityZones:
+  - us-east-1a
+  - us-east-1b
+
+vpc:
+  nat:
+    gateway: Disable  # Save money
+
+managedNodeGroups:
+  - name: general-purpose
+    instanceTypes: 
+      - m6g.large     # 2 vCPU, 8GB RAM, $0.077/hour
+    desiredCapacity: 9
+    minSize: 9
+    maxSize: 9
+    volumeSize: 20
+    volumeType: gp2
+    # All nodes in one AZ to avoid cross-AZ charges
+    availabilityZones:
+      - us-east-1a
+    tags:
+      Project: twitter-phase-3
+    labels:
+      Project: twitter-phase-3
+
+iam:
+  withOIDC: true
+
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["api", "audit"]
