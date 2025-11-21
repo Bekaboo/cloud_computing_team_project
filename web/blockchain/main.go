@@ -72,6 +72,12 @@ func parseHTTPReq(ctx *fasthttp.RequestCtx) (chain.Request, error) {
 	return req, nil
 }
 
+// healthHandler handles health check requests
+func healthHandler(ctx *fasthttp.RequestCtx) {
+	ctx.SetStatusCode(fasthttp.StatusOK)
+	ctx.SetBodyString("OK")
+}
+
 // httpBlockChainReqHandler handles requests to HTTP /blockchain endpoint
 //
 // It first extract the blockchain request from the HTTP request, process the
@@ -136,9 +142,12 @@ func httpBlockChainReqHandler(ctx *fasthttp.RequestCtx) {
 }
 
 func requestHandler(ctx *fasthttp.RequestCtx) {
-	if string(ctx.Path()) == "/blockchain" {
+	switch string(ctx.Path()) {
+	case "/blockchain/health":
+		healthHandler(ctx)
+	case "/blockchain":
 		httpBlockChainReqHandler(ctx)
-	} else {
+	default:
 		ctx.Error("Not Found", fasthttp.StatusNotFound)
 	}
 }
