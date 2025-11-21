@@ -14,7 +14,7 @@ qrcode:
 auth:
   replicaCount: 3
   image:
-    repository: public.ecr.aws/cc619/cmucc-teamproject-auth-rest
+    repository: public.ecr.aws/cc619/cmucc-teamproject-auth-grpc
     tag: arm64
   service:
     port: 9000

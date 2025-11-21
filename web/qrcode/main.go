@@ -37,6 +37,12 @@ func initGRPCClient() error {
 	return nil
 }
 
+// healthHandler handles health check requests
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprint(w, "OK")
+}
+
 // httpQRCodeReqHandler dispatches between encode and decode based on ?type=
 func httpQRCodeReqHandler(w http.ResponseWriter, r *http.Request) {
 	reqType := r.URL.Query().Get("type")
@@ -83,6 +89,7 @@ func httpQRCodeEncodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
+
 	_, err = fmt.Fprintf(w, "%s,%s\n%s", teamName, teamAccountID, encoded)
 	if err != nil {
 		http.Error(
@@ -117,6 +124,7 @@ func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
+
 	timestampInt, err := strconv.ParseInt(timestamp, 10, 64)
 	if err != nil {
 		http.Error(
@@ -200,6 +208,7 @@ func main() {
 	}
 	defer grpcConn.Close()
 
+	http.HandleFunc("/qrcode/health", healthHandler)
 	http.HandleFunc("/qrcode", httpQRCodeReqHandler)
 
 	log.Printf("Starting qrcode service on port %v", *port)
