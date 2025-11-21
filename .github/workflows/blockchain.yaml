@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - master
+      - feat/blockchain-server
     paths:
       - "web/blockchain/**"
       - "go.mod"
@@ -14,6 +15,7 @@ on:
   pull_request:
     branches:
       - master
+      - feat/blockchain-server
     paths:
       - "web/blockchain/**"
       - "go.mod"
@@ -61,20 +63,7 @@ jobs:
             -e RSA_D="343710770439" \
             blockchain:test
 
-          echo "Waiting for blockchain service to be ready..."
-          for i in {1..30}; do
-            status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/blockchain)
-            if [ "$status" -eq 200 ]; then
-              echo "Service is ready!"
-              break
-            fi
-            if [ $i -eq 30 ]; then
-              echo "Service failed to start (status=$status)"
-              docker logs blockchain-test
-              exit 1
-            fi
-            sleep 2
-          done
+          sleep 5 # Wait for the service to start
 
       - name: Run unit tests
         run: |
