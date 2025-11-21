@@ -297,16 +297,6 @@ func main() {
 	}
 	defer twitter.CloseDatabase()
 
-	log.Println("Connecting to Redis cache...")
-	// Initialize Redis cache (non-fatal if it fails)
-	if err := twitter.InitCache(); err != nil {
-		log.Printf("Warning: Failed to initialize Redis cache: %v", err)
-		log.Println("Continuing without cache...")
-	} else {
-		defer twitter.CloseCache()
-		log.Println("Redis cache connected successfully")
-	}
-
 	fmt.Printf("twitter service started on port %d\n", *port)
 	log.Fatal(fasthttp.ListenAndServe(fmt.Sprintf(":%d", *port), requestHandler))
 }
