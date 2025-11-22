@@ -38,7 +38,7 @@ metadata:
     app: twitter
     project: twitter-phase-3
 spec:
-  replicas: 0
+  replicas: 1 #2
   selector:
     matchLabels:
       app: twitter
@@ -127,7 +127,7 @@ metadata:
     app: qrcode
     project: twitter-phase-3
 spec:
-  replicas: 49
+  replicas: 32 #49
   selector:
     matchLabels:
       app: qrcode
@@ -248,7 +248,7 @@ metadata:
     app: blockchain
     project: twitter-phase-3
 spec:
-  replicas: 0
+  replicas: 8 #28
   selector:
     matchLabels:
       app: blockchain
