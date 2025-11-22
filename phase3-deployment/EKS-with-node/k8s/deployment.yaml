@@ -127,7 +127,7 @@ metadata:
     app: qrcode
     project: twitter-phase-3
 spec:
-  replicas: 29
+  replicas: 49
   selector:
     matchLabels:
       app: qrcode
@@ -141,7 +141,7 @@ spec:
         kubernetes.io/arch: arm64
       containers:
       - name: qrcode
-        image: 549291472022.dkr.ecr.us-east-1.amazonaws.com/qrcode:latest
+        image: 549291472022.dkr.ecr.us-east-1.amazonaws.com/qrcode:manual
         imagePullPolicy: Always
         ports:
         - containerPort: 8080
@@ -155,10 +155,10 @@ spec:
           value: "auth-service:9000"
         resources:
           requests:
-            cpu: 500m
+            cpu: 300m
             memory: 256Mi
           limits:
-            cpu: 800m
+            cpu: 400m
             memory: 512Mi
         livenessProbe:
           httpGet:
@@ -202,13 +202,13 @@ spec:
         ports:
         - containerPort: 9000
           name: grpc
-        #resources:
-        #  requests:
-        #    cpu: 500m
-        #    memory: 256Mi
-        #  limits:
-        #    cpu: 800m
-        #    memory: 512Mi
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 200m
+            memory: 512Mi
 ---
 apiVersion: v1
 kind: Service
