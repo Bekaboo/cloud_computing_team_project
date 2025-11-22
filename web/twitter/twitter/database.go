@@ -19,6 +19,21 @@ func InitDatabase() error {
 	dbPass := os.Getenv("MYSQL_PASSWORD")
 	dbName := os.Getenv("MYSQL_NAME")
 
+	maxOpenConns := 100
+	maxIdleConns := 10
+
+	if val := os.Getenv("MYSQL_MAX_OPEN_CONNS"); val != "" {
+		if _, err := fmt.Sscanf(val, "%d", &maxOpenConns); err != nil {
+			return fmt.Errorf("invalid MYSQL_MAX_OPEN_CONNS: %w", err)
+		}
+	}
+
+	if val := os.Getenv("MYSQL_MAX_IDLE_CONNS"); val != "" {
+		if _, err := fmt.Sscanf(val, "%d", &maxIdleConns); err != nil {
+			return fmt.Errorf("invalid MYSQL_MAX_IDLE_CONNS: %w", err)
+		}
+	}
+
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local&interpolateParams=true",
 		dbUser, dbPass, dbHost, dbPort, dbName)
 
@@ -28,8 +43,8 @@ func InitDatabase() error {
 		return fmt.Errorf("failed to open database: %w", err)
 	}
 
-	db.SetMaxOpenConns(100)
-	db.SetMaxIdleConns(10)
+	db.SetMaxOpenConns(maxOpenConns)
+	db.SetMaxIdleConns(maxIdleConns)
 
 	// Verify the connection is working
 	if err := db.Ping(); err != nil {
