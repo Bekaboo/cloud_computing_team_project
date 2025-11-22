@@ -79,7 +79,7 @@ spec:
               name: rds-secret
               key: password
         - name: MYSQL_MAX_OPEN_CONNS
-          value: "50"
+          value: "20"
         - name: MYSQL_MAX_IDLE_CONNS
           value: "5"
         resources:
@@ -87,7 +87,7 @@ spec:
             cpu: 1500m
             memory: 1Gi
           limits:
-            cpu: 1500m
+            cpu: 1700m
             memory: 1Gi
         livenessProbe:
           httpGet:
