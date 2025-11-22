@@ -5,13 +5,13 @@ import (
 	"flag"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"strconv"
 	"time"
 
 	pb "github.com/CloudComputingTeamProject/NoodleHead-F25/web/qrcode/proto"
 	"github.com/CloudComputingTeamProject/NoodleHead-F25/web/qrcode/qrcode"
+	"github.com/valyala/fasthttp"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
@@ -38,163 +38,132 @@ func initGRPCClient() error {
 }
 
 // healthHandler handles health check requests
-func healthHandler(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusOK)
-	fmt.Fprint(w, "OK")
+func healthHandler(ctx *fasthttp.RequestCtx) {
+	ctx.SetStatusCode(fasthttp.StatusOK)
+	fmt.Fprint(ctx, "OK")
 }
 
 // httpQRCodeReqHandler dispatches between encode and decode based on ?type=
-func httpQRCodeReqHandler(w http.ResponseWriter, r *http.Request) {
-	reqType := r.URL.Query().Get("type")
+func httpQRCodeReqHandler(ctx *fasthttp.RequestCtx) {
+	reqType := string(ctx.QueryArgs().Peek("type"))
 	if reqType == "" {
-		http.Error(
-			w,
-			"Error handling qrcode request: missing required query parameters: type",
-			http.StatusBadRequest,
-		)
+		ctx.SetStatusCode(fasthttp.StatusBadRequest)
+		fmt.Fprint(ctx, "Error handling qrcode request: missing required query parameters: type")
 		return
 	}
 
 	switch reqType {
 	case "encode":
-		httpQRCodeEncodeReqHandler(w, r)
+		httpQRCodeEncodeReqHandler(ctx)
 	case "decode":
-		httpQRCodeDecodeReqHandler(w, r)
+		httpQRCodeDecodeReqHandler(ctx)
 	default:
-		http.Error(
-			w,
-			"Error handling qrcode request: invalid request type (must be 'encode' or 'decode')",
-			http.StatusBadRequest,
-		)
+		ctx.SetStatusCode(fasthttp.StatusBadRequest)
+		fmt.Fprint(ctx, "Error handling qrcode request: invalid request type (must be 'encode' or 'decode')")
 	}
 }
 
-func httpQRCodeEncodeReqHandler(w http.ResponseWriter, r *http.Request) {
-	data := r.URL.Query().Get("data")
+func httpQRCodeEncodeReqHandler(ctx *fasthttp.RequestCtx) {
+	data := string(ctx.QueryArgs().Peek("data"))
 	if data == "" {
-		http.Error(
-			w,
-			"Error handling qrcode encode request: missing required request parameter: data",
-			http.StatusBadRequest,
-		)
+		ctx.SetStatusCode(fasthttp.StatusBadRequest)
+		fmt.Fprint(ctx, "Error handling qrcode encode request: missing required request parameter: data")
 		return
 	}
 
 	encoded, err := qrcode.Encode(data)
 	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf("Error handling qrcode encode request: %v", err),
-			http.StatusInternalServerError,
-		)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		fmt.Fprintf(ctx, "Error handling qrcode encode request: %v", err)
 		return
 	}
 
-	_, err = fmt.Fprintf(w, "%s,%s\n%s", teamName, teamAccountID, encoded)
+	_, err = fmt.Fprintf(ctx, "%s,%s\n%s", teamName, teamAccountID, encoded)
 	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf("Error handling qrcode encode request: failed to write response: %v", err),
-			http.StatusInternalServerError,
-		)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		fmt.Fprintf(ctx, "Error handling qrcode encode request: failed to write response: %v", err)
 	}
 }
 
 // httpQRCodeDecodeReqHandler handles 'decode' requests:
 //  1. Decode the qrcode in the request
 //  2. Send decoded data in qrcode to the authentication server via gRPC
-func httpQRCodeDecodeReqHandler(w http.ResponseWriter, r *http.Request) {
+func httpQRCodeDecodeReqHandler(ctx *fasthttp.RequestCtx) {
 	// Decode qrcode
-	data := r.URL.Query().Get("data")
+	data := string(ctx.QueryArgs().Peek("data"))
 	if data == "" {
-		http.Error(
-			w,
-			"Error handling qrcode decode request: missing required request parameter: data",
-			http.StatusBadRequest,
-		)
+		ctx.SetStatusCode(fasthttp.StatusBadRequest)
+		fmt.Fprint(ctx, "Error handling qrcode decode request: missing required request parameter: data")
 		return
 	}
 
-	timestamp := r.URL.Query().Get("timestamp")
+	timestamp := string(ctx.QueryArgs().Peek("timestamp"))
 	if timestamp == "" {
-		http.Error(
-			w,
-			"Error handling qrcode decode request: missing required parameter: timestamp",
-			http.StatusBadRequest,
-		)
+		ctx.SetStatusCode(fasthttp.StatusBadRequest)
+		fmt.Fprint(ctx, "Error handling qrcode decode request: missing required parameter: timestamp")
 		return
 	}
 
 	timestampInt, err := strconv.ParseInt(timestamp, 10, 64)
 	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf("Error handling qrcode decode request: timestamp is not a valid number: %v", err),
-			http.StatusBadRequest,
-		)
+		ctx.SetStatusCode(fasthttp.StatusBadRequest)
+		fmt.Fprintf(ctx, "Error handling qrcode decode request: timestamp is not a valid number: %v", err)
 		return
 	}
 
 	decodedQRCode, err := qrcode.Decode(data)
 	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf("Error handling qrcode decode request: decode failed: %v", err),
-			http.StatusInternalServerError,
-		)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		fmt.Fprintf(ctx, "Error handling qrcode decode request: decode failed: %v", err)
 		return
 	}
 
 	// Send request to authentication server via gRPC
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	grpcCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	resp, err := grpcClient.Auth(ctx, &pb.AuthRequest{
+	resp, err := grpcClient.Auth(grpcCtx, &pb.AuthRequest{
 		TeamName:      teamName,
 		Timestamp:     timestampInt,
 		DecodedQrcode: decodedQRCode,
 	})
 	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf("Error handling qrcode decode request: gRPC call failed: %v", err),
-			http.StatusInternalServerError,
-		)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		fmt.Fprintf(ctx, "Error handling qrcode decode request: gRPC call failed: %v", err)
 		return
 	}
 
 	if resp.Message != "Success" {
-		http.Error(
-			w,
-			fmt.Sprintf(
-				"Error handling qrcode decode request: authentication rejected: %s",
-				resp.Message,
-			),
-			http.StatusInternalServerError,
-		)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		fmt.Fprintf(ctx, "Error handling qrcode decode request: authentication rejected: %s", resp.Message)
 		return
 	}
 
 	if resp.Token == "" {
-		http.Error(
-			w,
-			"Error handling qrcode decode request: token not found in response",
-			http.StatusInternalServerError,
-		)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		fmt.Fprint(ctx, "Error handling qrcode decode request: token not found in response")
 		return
 	}
 
-	_, err = fmt.Fprintf(w, "%s,%s\n%s", teamName, teamAccountID, resp.Token)
+	_, err = fmt.Fprintf(ctx, "%s,%s\n%s", teamName, teamAccountID, resp.Token)
 	if err != nil {
-		http.Error(
-			w,
-			fmt.Sprintf(
-				"Error handling qrcode decode request: failed to write response: %v",
-				err,
-			),
-			http.StatusInternalServerError,
-		)
+		ctx.SetStatusCode(fasthttp.StatusInternalServerError)
+		fmt.Fprintf(ctx, "Error handling qrcode decode request: failed to write response: %v", err)
 		return
+	}
+}
+
+func requestHandler(ctx *fasthttp.RequestCtx) {
+	path := string(ctx.Path())
+
+	switch path {
+	case "/qrcode/health":
+		healthHandler(ctx)
+	case "/qrcode":
+		httpQRCodeReqHandler(ctx)
+	default:
+		ctx.SetStatusCode(fasthttp.StatusNotFound)
+		fmt.Fprint(ctx, "Not Found")
 	}
 }
 
@@ -208,9 +177,6 @@ func main() {
 	}
 	defer grpcConn.Close()
 
-	http.HandleFunc("/qrcode/health", healthHandler)
-	http.HandleFunc("/qrcode", httpQRCodeReqHandler)
-
-	log.Printf("Starting qrcode service on port %v", *port)
-	log.Fatal(http.ListenAndServe(fmt.Sprintf(":%v", *port), nil))
+	log.Printf("Starting qrcode service on port %v with fasthttp", *port)
+	log.Fatal(fasthttp.ListenAndServe(fmt.Sprintf(":%v", *port), requestHandler))
 }
