@@ -2,12 +2,10 @@
 # PIPELINE OVERVIEW:
 #
 # This CI/CD pipeline automates the following phases:
-#   1. Checking file changes for Blockchain, QR Code, and Twitter services.
-#   2. Building and pushing Docker images to Amazon ECR.
-#   3. Creating and updating a eks Kubernetes cluster.
-#   4. Deploying services (Ingress, Blockchain, QR Code, Twitter) via Helm.
-#   5. Testing the service endpoints.
-#   6. Deleting the cluster after tests.
+#   1. Creating and updating a eks Kubernetes cluster.
+#   2. Deploying services (Ingress, Blockchain, QR Code, Twitter) via Helm.
+#   3. Testing the service endpoints.
+#   4. Deleting the cluster after tests.
 #
 # IMPORTANT NOTES:
 # - DO NOT MODIFY THE "test-services". You will need a screen shot for the test results, checking the details in the report.
@@ -34,125 +32,24 @@ name: Phase 3 CI/CD Templates
 # but you need to trigger and pass it when you open a pull request final code submission.
 # The final reports requires you to take a screenshot and the workflow link of your code submission.
 on:
+  push:
+    branches:
+      - feat/twitter-eks-nodes
   pull_request:
     branches:
       - master
     types:
       - opened
+  workflow_dispatch:
 
 env:
-  INGRESS_NAME: twitter-services-ingress # Replace with your Ingress resource name
-  INGRESS_NAMESPACE: twitter-services # Replace with your Ingress namespace
-  CLUSTER_NAME: <your-cluster-name> # Replace with your eks cluster name
+  INGRESS_NAME: twitter-services-ingress
+  INGRESS_NAMESPACE: twitter-services
+  CLUSTER_NAME: noodlehead-cluster
 
 jobs:
-  check-files-change:
-    runs-on: ubuntu-latest
-    outputs:
-      blockchain-changed: ${{ steps.changes.outputs.blockchain }}
-      qrcode-changed: ${{ steps.changes.outputs.qrcode }}
-      twitter-changed: ${{ steps.changes.outputs.twitter }}
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Check File Changes for Services
-        id: changes
-        run: |
-          # Get list of changed files between base and head of PR
-          git diff --name-only origin/${{ github.base_ref }}...HEAD > changed_files.txt
-          
-          # Check for Blockchain service changes
-          if grep -E '^web/blockchain/|^phase3-deployment/.*blockchain' changed_files.txt; then
-            echo "blockchain=true" >> $GITHUB_OUTPUT
-            echo "Blockchain service files changed"
-          else
-            echo "blockchain=false" >> $GITHUB_OUTPUT
-            echo "No Blockchain service changes detected"
-          fi
-          
-          # Check for QR Code service changes
-          if grep -E '^web/qrcode/|^phase3-deployment/.*qrcode' changed_files.txt; then
-            echo "qrcode=true" >> $GITHUB_OUTPUT
-            echo "QR Code service files changed"
-          else
-            echo "qrcode=false" >> $GITHUB_OUTPUT
-            echo "No QR Code service changes detected"
-          fi
-          
-          # Check for Twitter service changes
-          if grep -E '^web/twitter/|^phase3-deployment/.*twitter' changed_files.txt; then
-            echo "twitter=true" >> $GITHUB_OUTPUT
-            echo "Twitter service files changed"
-          else
-            echo "twitter=false" >> $GITHUB_OUTPUT
-            echo "No Twitter service changes detected"
-          fi
-          
-          # Always build if deployment files changed
-          if grep -E '^phase3-deployment/' changed_files.txt; then
-            echo "Deployment configuration changed - will build all services"
-            echo "blockchain=true" >> $GITHUB_OUTPUT
-            echo "qrcode=true" >> $GITHUB_OUTPUT
-            echo "twitter=true" >> $GITHUB_OUTPUT
-          fi
-
-  build-push-image:
-    runs-on: ubuntu-latest
-    needs: check-files-change
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v3
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION }}
-
-      - name: Login to Amazon ECR and Create Repositories
-        run: |
-          # Login to ECR
-          aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 549291472022.dkr.ecr.us-east-1.amazonaws.com
-          
-          # Create repositories if they don't exist
-          for repo in blockchain qrcode twitter; do
-            aws ecr describe-repositories --repository-names $repo --region us-east-1 2>/dev/null || \
-            aws ecr create-repository --repository-name $repo --region us-east-1 --image-tag-mutability MUTABLE
-          done
-          
-      - name: Build and Push Docker Images
-        run: |
-          # Build and push Blockchain service if changed
-          if [ "${{ needs.check-files-change.outputs.blockchain-changed }}" == "true" ]; then
-            echo "Building Blockchain service..."
-            docker build -t blockchain:latest ./web/blockchain
-            docker tag blockchain:latest 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain:latest
-            docker push 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain:latest
-          fi
-
-          # Build and push QR Code service if changed
-          if [ "${{ needs.check-files-change.outputs.qrcode-changed }}" == "true" ]; then
-            echo "Building QR Code service..."
-            docker build -t qrcode:latest ./web/qrcode
-            docker tag qrcode:latest 549291472022.dkr.ecr.us-east-1.amazonaws.com/qrcode:manual
-            docker push 549291472022.dkr.ecr.us-east-1.amazonaws.com/qrcode:manual
-          fi
-          
-          # Build and push Twitter service if changed
-          if [ "${{ needs.check-files-change.outputs.twitter-changed }}" == "true" ]; then
-            echo "Building Twitter service..."
-            docker build -t twitter:latest ./web/twitter
-            docker tag twitter:latest 549291472022.dkr.ecr.us-east-1.amazonaws.com/twitter:latest
-            docker push 549291472022.dkr.ecr.us-east-1.amazonaws.com/twitter:latest
-          fi       
-
   create-cluster:
     runs-on: ubuntu-latest
-    needs: build-push-image
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -192,10 +89,9 @@ jobs:
             echo "Creating EKS cluster..."
             eksctl create cluster -f phase3-deployment/EKS-with-node/cluster/cluster.yaml
           fi
-          
+
           # Update kubeconfig
           aws eks update-kubeconfig --region us-east-1 --name ${{ env.CLUSTER_NAME }}
-
 
   deploy-service:
     runs-on: ubuntu-latest
@@ -210,6 +106,25 @@ jobs:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Install eksctl
+        run: |
+          curl --silent --location "https://github.com/weaveworks/eksctl/releases/latest/download/eksctl_$(uname -s)_amd64.tar.gz" | tar xz -C /tmp
+          sudo mv /tmp/eksctl /usr/local/bin
+
+      - name: Install kubectl
+        run: |
+          curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x kubectl
+          sudo mv kubectl /usr/local/bin/
+          kubectl version --client
+
+      - name: Install Helm
+        run: |
+          curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+          chmod 700 get_helm.sh
+          ./get_helm.sh
+          helm version
 
       - name: Config cluster
         run: |
@@ -236,7 +151,7 @@ jobs:
             --region us-east-1 \
             --cluster ${{ env.CLUSTER_NAME }} \
             --approve
-          
+
           # Create service account for AWS Load Balancer Controller
           eksctl create iamserviceaccount \
             --cluster=${{ env.CLUSTER_NAME }} \
@@ -250,11 +165,11 @@ jobs:
         run: |
           # Install CRDs
           kubectl apply -k "github.com/aws/eks-charts/stable/aws-load-balancer-controller/crds?ref=master"
-          
+
           # Add Helm repo
           helm repo add eks https://aws.github.io/eks-charts
           helm repo update
-          
+
           # Install AWS Load Balancer Controller
           helm upgrade -i aws-load-balancer-controller eks/aws-load-balancer-controller \
             --set clusterName=${{ env.CLUSTER_NAME }} \
@@ -262,10 +177,10 @@ jobs:
             --set region=us-east-1 \
             --set serviceAccount.name=aws-load-balancer-controller \
             -n kube-system
-          
+
           # Wait for controller to be ready
           kubectl wait --for=condition=available --timeout=300s deployment/aws-load-balancer-controller -n kube-system
-          
+
           # Verify installation
           kubectl get deployment -n kube-system aws-load-balancer-controller
 
@@ -273,10 +188,10 @@ jobs:
         run: |
           # Apply the entire deployment manifest which includes all services and ingress
           kubectl apply -f phase3-deployment/EKS-with-node/k8s/deployment.yaml
-          
+
           # Verify namespace creation
           kubectl get namespace twitter-services
-          
+
           # Verify ingress creation
           kubectl get ingress -n twitter-services
 
@@ -286,7 +201,7 @@ jobs:
           # Verify deployment
           kubectl get deployment blockchain -n twitter-services
           kubectl get service blockchain-service -n twitter-services
-          
+
           # Wait for deployment to be ready
           kubectl wait --for=condition=available --timeout=300s deployment/blockchain -n twitter-services
 
@@ -298,7 +213,7 @@ jobs:
           kubectl get deployment auth -n twitter-services
           kubectl get service qrcode-service -n twitter-services
           kubectl get service auth-service -n twitter-services
-          
+
           # Wait for deployments to be ready
           kubectl wait --for=condition=available --timeout=300s deployment/qrcode -n twitter-services
           kubectl wait --for=condition=available --timeout=300s deployment/auth -n twitter-services
@@ -309,7 +224,7 @@ jobs:
           # Verify deployment
           kubectl get deployment twitter -n twitter-services
           kubectl get service twitter-service -n twitter-services
-          
+
           # Wait for deployment to be ready
           kubectl wait --for=condition=available --timeout=300s deployment/twitter -n twitter-services
 
@@ -326,13 +241,13 @@ jobs:
             echo "Waiting for ALB... (attempt $i/30)"
             sleep 10
           done
-          
+
           # Additional wait for ALB to be fully operational
           sleep 30
-          
+
           # Check pod status
           kubectl get pods -n twitter-services
-          
+
           # Check if all pods are running
           kubectl wait --for=condition=ready --timeout=300s pods --all -n twitter-services
 
@@ -349,6 +264,25 @@ jobs:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Install eksctl
+        run: |
+          curl --silent --location "https://github.com/weaveworks/eksctl/releases/latest/download/eksctl_$(uname -s)_amd64.tar.gz" | tar xz -C /tmp
+          sudo mv /tmp/eksctl /usr/local/bin
+
+      - name: Install kubectl
+        run: |
+          curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x kubectl
+          sudo mv kubectl /usr/local/bin/
+          kubectl version --client
+
+      - name: Install Helm
+        run: |
+          curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+          chmod 700 get_helm.sh
+          ./get_helm.sh
+          helm version
 
       - name: Config cluster
         run: |
