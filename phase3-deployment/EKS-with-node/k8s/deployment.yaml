@@ -287,13 +287,13 @@ spec:
             memory: 512Mi
         livenessProbe:
           httpGet:
-            path: /blockchain?cc=eJyLjgUAARUAuQ==
+            path: /blockchain/health
             port: 8080
           initialDelaySeconds: 10
           periodSeconds: 10
         readinessProbe:
           httpGet:
-            path: /blockchain?cc=eJyLjgUAARUAuQ==
+            path: /blockchain/health
             port: 8080
           initialDelaySeconds: 5
           periodSeconds: 5
@@ -358,12 +358,5 @@ spec:
         backend:
           service:
             name: blockchain-service
-            port:
-              number: 80
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: twitter-service
             port:
               number: 80
