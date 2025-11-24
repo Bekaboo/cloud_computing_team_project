@@ -1,0 +1,362 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: twitter-services
+  labels:
+    project: twitter-phase-3
+    team: noodlehead
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rds-secret
+  namespace: twitter-services
+type: Opaque
+data:
+  # password: 6215w637kH1MoPk7Z3Jn476d0j8jua (base64 encoded)
+  password: NjIxNXc2MzdrSDFNb1BrN1ozSm40NzZkMGo4anVh
+  username: YWRtaW4=  # admin (base64 encoded)
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-config
+  namespace: twitter-services
+data:
+  DB_HOST: "twitter-denormalized.cm3uaasiavta.us-east-1.rds.amazonaws.com"
+  DB_PORT: "3306"
+  DB_NAME: "twitter"
+---
+
+# Twitter Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twitter
+  namespace: twitter-services
+  labels:
+    app: twitter
+    project: twitter-phase-3
+spec:
+  replicas: 1 #2
+  selector:
+    matchLabels:
+      app: twitter
+  template:
+    metadata:
+      labels:
+        app: twitter
+        project: twitter-phase-3
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      containers:
+      - name: twitter
+        image: 549291472022.dkr.ecr.us-east-1.amazonaws.com/twitter:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: TEAM_NAME
+          value: "NoodleHead"
+        - name: TEAM_ACCOUNT_ID
+          value: "549291472022"
+        - name: MYSQL_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: db-config
+              key: DB_HOST
+        - name: MYSQL_PORT
+          value: "3306"
+        - name: MYSQL_NAME
+          value: "twitter"
+        - name: MYSQL_USER
+          value: "admin"
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: rds-secret
+              key: password
+        - name: MYSQL_MAX_OPEN_CONNS
+          value: "20"
+        - name: MYSQL_MAX_IDLE_CONNS
+          value: "5"
+        resources:
+          requests:
+            cpu: 1500m
+            memory: 1Gi
+          limits:
+            cpu: 1700m
+            memory: 1Gi
+        livenessProbe:
+          httpGet:
+            path: /twitter/health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /twitter/health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: twitter-service
+  namespace: twitter-services
+spec:
+  type: ClusterIP
+  selector:
+    app: twitter
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+---
+# QR Code Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qrcode
+  namespace: twitter-services
+  labels:
+    app: qrcode
+    project: twitter-phase-3
+spec:
+  replicas: 32 #49
+  selector:
+    matchLabels:
+      app: qrcode
+  template:
+    metadata:
+      labels:
+        app: qrcode
+        project: twitter-phase-3
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      containers:
+      - name: qrcode
+        image: 549291472022.dkr.ecr.us-east-1.amazonaws.com/qrcode:manual
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: TEAM_NAME
+          value: "NoodleHead"
+        - name: TEAM_ACCOUNT_ID
+          value: "549291472022"
+        - name: AUTH_SERVICE_URL
+          value: "auth-service:9000"
+        resources:
+          requests:
+            cpu: 300m
+            memory: 256Mi
+          limits:
+            cpu: 400m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /qrcode/health
+            port: 8080
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /qrcode/health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+# Auth Service for QR Code
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: twitter-services
+  labels:
+    app: auth
+    project: twitter-phase-3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+        project: twitter-phase-3
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      containers:
+      - name: auth
+        image: public.ecr.aws/cc619/cmucc-teamproject-auth-grpc:arm64
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 9000
+          name: grpc
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 200m
+            memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: twitter-services
+spec:
+  type: ClusterIP
+  selector:
+    app: auth
+  ports:
+  - port: 9000
+    targetPort: 9000
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qrcode-service
+  namespace: twitter-services
+spec:
+  type: ClusterIP
+  selector:
+    app: qrcode
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+---
+# Blockchain Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blockchain
+  namespace: twitter-services
+  labels:
+    app: blockchain
+    project: twitter-phase-3
+spec:
+  replicas: 8 #28
+  selector:
+    matchLabels:
+      app: blockchain
+  template:
+    metadata:
+      labels:
+        app: blockchain
+        project: twitter-phase-3
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+      containers:
+      - name: blockchain
+        image: 549291472022.dkr.ecr.us-east-1.amazonaws.com/blockchain:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: TEAM_NAME
+          value: "NoodleHead"
+        - name: TEAM_ACCOUNT_ID
+          value: "549291472022"
+        - name: RSA_N
+          value: "1561906343821"
+        - name: RSA_E
+          value: "1097844002039"
+        - name: RSA_D
+          value: "343710770439"
+        resources:
+          requests:
+            cpu: 500m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /blockchain/health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /blockchain/health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blockchain-service
+  namespace: twitter-services
+spec:
+  type: ClusterIP
+  selector:
+    app: blockchain
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+---
+# ALB Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: twitter-services-ingress
+  namespace: twitter-services
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/group.name: twitter-services
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: '15'
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: '5'
+    alb.ingress.kubernetes.io/healthy-threshold-count: '2'
+    alb.ingress.kubernetes.io/unhealthy-threshold-count: '2'
+    alb.ingress.kubernetes.io/success-codes: '200'
+    alb.ingress.kubernetes.io/tags: project=twitter-phase-3,team=noodlehead
+    alb.ingress.kubernetes.io/subnets: subnet-057cf5ba80a6b2d0a,subnet-029ecf3b725217314
+  labels:
+    app: twitter-services
+    project: twitter-phase-3
+spec:
+  ingressClassName: alb
+  rules:
+  - http:
+      paths:
+      - path: /twitter
+        pathType: Prefix
+        backend:
+          service:
+            name: twitter-service
+            port:
+              number: 80
+      - path: /qrcode
+        pathType: Prefix
+        backend:
+          service:
+            name: qrcode-service
+            port:
+              number: 80
+      - path: /blockchain
+        pathType: Prefix
+        backend:
+          service:
+            name: blockchain-service
+            port:
+              number: 80
